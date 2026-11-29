@@ -1,25 +1,25 @@
 package net.enset.ebankbot.controllers;
 
-import org.springframework.ai.chat.client.ChatClient;
-import org.springframework.ai.chat.client.advisor.MessageChatMemoryAdvisor;
-import org.springframework.ai.chat.memory.ChatMemory;
+import net.enset.ebankbot.agents.EbankAIAgent;
+
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
 
 @RestController
 public class EbankChatbotController {
-    private final ChatClient chatClient;
+    private final EbankAIAgent ebankAIAgent;
 
-    public EbankChatbotController(ChatClient.Builder chatClient, ChatMemory chatMemory) {
-        this.chatClient = chatClient
-                .defaultAdvisors(MessageChatMemoryAdvisor.builder(chatMemory).build())
-                .build();
+    public EbankChatbotController(EbankAIAgent ebankAIAgent) {
+        this.ebankAIAgent = ebankAIAgent;
     }
 
+
     @GetMapping("/chat")
-    public String chat(@RequestParam(name = "query", defaultValue = "Bonjour") String query) {
+    public String chat(
+            @RequestParam(name = "query", defaultValue = "Bonjour") String query,
+            @RequestParam(name = "conversationId", defaultValue = "default") String conversationId) {
         // Envoie la requête au LLM et renvoie sa réponse texte.
-        return chatClient.prompt(query).call().content();
+        return ebankAIAgent.chat(query, conversationId);
     }
 }
