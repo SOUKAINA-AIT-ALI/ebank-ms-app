@@ -4,6 +4,8 @@ import net.enset.ebankservice.entities.BankAccount;
 import net.enset.ebankservice.feign.CustomerRestClient;
 import net.enset.ebankservice.model.Customer;
 import net.enset.ebankservice.repository.BankAccountRepository;
+import org.springframework.ai.mcp.annotation.McpTool;
+import org.springframework.ai.mcp.annotation.McpToolParam;
 import org.springframework.stereotype.Service;
 
 import java.util.Date;
@@ -12,45 +14,45 @@ import java.util.UUID;
 
 @Service
 public class EbankService {
-
     private BankAccountRepository accountRepository;
-    private CustomerRestClient customerRestClient;
+    private CustomerRestClient customerRestClient;  // ← NOUVEAU
 
-    public EbankService(BankAccountRepository accountRepository, CustomerRestClient customerRestClient) {
+    public EbankService(BankAccountRepository accountRepository,
+                        CustomerRestClient customerRestClient) {  // ← MODIFIÉ
         this.accountRepository = accountRepository;
         this.customerRestClient = customerRestClient;
     }
 
+    @McpTool(description = "Get all Bank accounts")
     public List<BankAccount> getAllBankAccounts() {
         return accountRepository.findAll();
     }
 
-    public BankAccount getBankAccountById(String id) {
+    @McpTool(description = "Get a bank account by id")
+    public BankAccount getBankAccountById(
+            @McpToolParam(description = "The bank account id") String id) {
+
         BankAccount bankAccount = accountRepository.findById(id)
                 .orElseThrow(() -> new RuntimeException("Account not found"));
+
+        // ← NOUVEAU : on enrichit le compte avec les infos du client via Feign
         bankAccount.setCustomer(
-                customerRestClient.getCustomerById(bankAccount.getCustomerId())
-        );
+                customerRestClient.getCustomerById(bankAccount.getCustomerId()));
         return bankAccount;
     }
 
-    public BankAccount save(BankAccount bankAccount) {
+    @McpTool(description = "Save a new bank Account")
+    public BankAccount save(
+            @McpToolParam(description = "The bank account to save (balance, type, customerId)")
+            BankAccount bankAccount) {
         try {
-            // 1. On essaie de récupérer le client pour vérifier qu'il existe
+            // ← NOUVEAU : on vérifie que le client existe avant de créer le compte
             Customer customer = customerRestClient.getCustomerById(bankAccount.getCustomerId());
-
-            // 2. Si pas d'exception, on génère les données et on enregistre le compte
             bankAccount.setId(UUID.randomUUID().toString());
             bankAccount.setCreatedAt(new Date());
             return accountRepository.save(bankAccount);
-
         } catch (Exception e) {
-            // 3. Si le client n'existe pas (ou problème réseau), on lance une exception
             throw new RuntimeException(e.getMessage());
         }
     }
-
-
-
-
 }
