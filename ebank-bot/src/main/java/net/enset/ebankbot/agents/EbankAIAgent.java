@@ -6,16 +6,23 @@ import org.springframework.ai.chat.memory.ChatMemory;
 import org.springframework.ai.tool.ToolCallbackProvider;
 import org.springframework.stereotype.Service;
 
+
 @Service
 public class EbankAIAgent {
     private final ChatClient chatClient;
 
     public EbankAIAgent(ChatClient.Builder chatClient,
                         ChatMemory chatMemory,
-                        ToolCallbackProvider tools) {  // ← NOUVEAU paramètre
+                        ToolCallbackProvider tools) {
         this.chatClient = chatClient
+                .defaultSystem("""
+                        Vous êtes un assistant bancaire intelligent.
+                        Répondez aux questions de l'utilisateur à propos des clients et des comptes bancaires.
+                        Utilisez les outils mis à votre disposition pour obtenir les informations réelles.
+                        Si vous n'avez pas assez d'informations, répondez : JE NE SAIS PAS.
+                        """)  // ← NOUVEAU : le prompt système
                 .defaultAdvisors(MessageChatMemoryAdvisor.builder(chatMemory).build())
-                .defaultTools(tools)  // ← NOUVELLE ligne
+                .defaultTools(tools)
                 .build();
     }
 
