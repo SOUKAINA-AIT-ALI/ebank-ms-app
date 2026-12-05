@@ -4,28 +4,19 @@ import jakarta.annotation.PostConstruct;
 import net.enset.ebankbot.agents.EbankAIAgent;
 import org.springframework.ai.chat.messages.UserMessage;
 import org.springframework.ai.chat.prompt.Prompt;
-import org.springframework.ai.content.Media;
 import org.springframework.beans.factory.annotation.Value;
-import org.springframework.core.io.UrlResource;
 import org.springframework.stereotype.Component;
-import org.springframework.util.MimeTypeUtils;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.telegram.telegrambots.bots.TelegramLongPollingBot;
 import org.telegram.telegrambots.meta.TelegramBotsApi;
 import org.telegram.telegrambots.meta.api.methods.ActionType;
-import org.telegram.telegrambots.meta.api.methods.GetFile;
 import org.telegram.telegrambots.meta.api.methods.send.SendChatAction;
 import org.telegram.telegrambots.meta.api.methods.send.SendMessage;
-import org.telegram.telegrambots.meta.api.objects.File;
-import org.telegram.telegrambots.meta.api.objects.PhotoSize;
 import org.telegram.telegrambots.meta.api.objects.Update;
 import org.telegram.telegrambots.meta.exceptions.TelegramApiException;
 import org.telegram.telegrambots.updatesreceivers.DefaultBotSession;
 
-import java.net.URL;
-import java.util.ArrayList;
-import java.util.List;
 
 @Component
 public class TelegramBot extends TelegramLongPollingBot {
@@ -42,6 +33,11 @@ public class TelegramBot extends TelegramLongPollingBot {
 
     @PostConstruct
     public void registerTelegramBot() {
+        if (telegramBotToken == null || telegramBotToken.isBlank()) {
+            logger.warn("TELEGRAM_TOKEN n’est pas défini : le bot Telegram ne sera pas enregistré. L’API web reste disponible.");
+            return;
+        }
+
         try {
             TelegramBotsApi api = new TelegramBotsApi(DefaultBotSession.class);
             api.registerBot(this);
@@ -66,35 +62,23 @@ public class TelegramBot extends TelegramLongPollingBot {
                 return;
             }
 
-            List<PhotoSize> photos = update.getMessage().getPhoto();
-            List<Media> mediaList = new ArrayList<>();
-            String caption = null;
-
-            // Gestion des images (pour Spring AI Vision)
-            if (photos != null && !photos.isEmpty()) {
-                caption = update.getMessage().getCaption();
-                if (caption == null) caption = "Que voyez-vous dans cette image ?";
-
-                PhotoSize largestPhoto = photos.get(photos.size() - 1);
-                GetFile getFile = new GetFile();
-                getFile.setFileId(largestPhoto.getFileId());
-                File file = execute(getFile);
-                String fileUrl = "https://api.telegram.org/file/bot" + getBotToken() + "/" + file.getFilePath();
-
-                mediaList.add(Media.builder()
-                        .id(largestPhoto.getFileId())
-                        .mimeType(MimeTypeUtils.IMAGE_PNG)
-                        .data(new UrlResource(new URL(fileUrl)))
-                        .build());
+            // Le modèle Groq configuré ici accepte les messages texte, pas les images.
+            if (update.getMessage().hasPhoto()) {
+                sendTextMessage(chatId, "Je ne peux pas analyser les images pour le moment. Envoyez votre question sous forme de texte.");
+                return;
             }
 
-            String query = (messageText != null) ? messageText : caption;
-            UserMessage userMessage = UserMessage.builder().text(query).media(mediaList).build();
+            if (messageText == null || messageText.isBlank()) {
+                sendTextMessage(chatId, "Envoyez votre question sous forme de texte.");
+                return;
+            }
+
+            UserMessage userMessage = UserMessage.builder().text(messageText).build();
 
             sendTypingAction(chatId);
-            logger.info("Appel Gemini/MCP démarré (chat {})", chatId);
+            logger.info("Appel Groq/MCP démarré (chat {})", chatId);
             String answer = aiAgent.chat(new Prompt(userMessage), "telegram-" + chatId);
-            logger.info("Appel Gemini/MCP terminé (chat {}, réponse vide: {})", chatId,
+            logger.info("Appel Groq/MCP terminé (chat {}, réponse vide: {})", chatId,
                     answer == null || answer.isBlank());
             if (answer == null || answer.isBlank()) {
                 logger.warn("Le modèle a renvoyé une réponse vide pour le chat Telegram {}", chatId);
@@ -107,12 +91,28 @@ public class TelegramBot extends TelegramLongPollingBot {
             logger.error("Erreur lors du traitement du message Telegram (chat {})", chatId, e);
             if (chatId != null) {
                 try {
-                    sendTextMessage(chatId, "Une erreur empêche le traitement de votre message. Consultez les logs du bot pour le détail.");
+                    String errorMessage = isProviderLimitExceeded(e)
+                            ? "La limite d’utilisation du service IA est atteinte. Réessayez plus tard."
+                            : "Une erreur empêche le traitement de votre message. Consultez les logs du bot pour le détail.";
+                    sendTextMessage(chatId, errorMessage);
                 } catch (TelegramApiException sendError) {
                     logger.error("Impossible d’envoyer le message d’erreur Telegram (chat {})", chatId, sendError);
                 }
             }
         }
+    }
+
+    private boolean isProviderLimitExceeded(Throwable error) {
+        for (Throwable cause = error; cause != null; cause = cause.getCause()) {
+            String message = cause.getMessage();
+            if (message != null && (message.contains("429")
+                    || message.toLowerCase().contains("resource_exhausted")
+                    || message.toLowerCase().contains("quota exceeded")
+                    || message.toLowerCase().contains("rate limit"))) {
+                return true;
+            }
+        }
+        return false;
     }
 
     @Override
