@@ -1,41 +1,54 @@
-<main class="container py-4">
-  <h1 class="h2 mb-1">Espace conseiller</h1>
-  <p class="text-secondary">Suivez et traitez les demandes de crédit de tous les clients.</p>
-  @if (error()) { <div class="alert alert-danger" role="alert">{{ error() }}</div> }
-  @if (message()) { <div class="alert alert-success" role="status">{{ message() }}</div> }
-
-  <section class="row g-3 my-3" aria-label="Indicateurs des demandes">
-    <div class="col-sm-6 col-xl"><div class="metric"><span>En attente</span><strong>{{ dashboard()?.pendingCount ?? 0 }}</strong></div></div>
-    <div class="col-sm-6 col-xl"><div class="metric"><span>Acceptées</span><strong>{{ dashboard()?.approvedCount ?? 0 }}</strong></div></div>
-    <div class="col-sm-6 col-xl"><div class="metric"><span>Refusées</span><strong>{{ dashboard()?.rejectedCount ?? 0 }}</strong></div></div>
-    <div class="col-sm-6 col-xl"><div class="metric"><span>Délai moyen</span><strong>{{ dashboard()?.averageDecisionHours ?? 0 | number:'1.1-1' }} h</strong></div></div>
+<main class="page-shell container py-4 py-lg-5">
+  <section class="page-hero advisor-hero">
+    <div><span class="page-eyebrow"><i class="bi bi-person-workspace"></i> Gestion des dossiers</span><h1>Espace conseiller</h1><p>Analysez les demandes de crédit, prenez une décision et informez chaque client.</p></div>
+    <div class="hero-icon advisor-hero-icon"><i class="bi bi-clipboard2-check"></i></div>
   </section>
 
-  <section class="card mb-4"><div class="card-body">
-    <h2 class="h5">Filtrer par date de dépôt</h2>
-    <div class="row g-3 align-items-end">
-      <div class="col-md-4"><label class="form-label" for="from">Du</label><input id="from" class="form-control" type="date" [ngModel]="from()" (ngModelChange)="from.set($event)"></div>
-      <div class="col-md-4"><label class="form-label" for="to">Au</label><input id="to" class="form-control" type="date" [ngModel]="to()" (ngModelChange)="to.set($event)"></div>
-      <div class="col-md-4"><button class="btn btn-primary" (click)="load()">Appliquer</button></div>
-    </div>
-  </div></section>
+  @if (error()) { <div class="alert alert-danger feedback-alert" role="alert"><i class="bi bi-exclamation-triangle-fill"></i>{{ error() }}</div> }
+  @if (message()) { <div class="alert alert-success feedback-alert" role="status"><i class="bi bi-check-circle-fill"></i>{{ message() }}</div> }
 
-  <section><h2 class="h4">Demandes</h2>
-    @if (requests().length === 0) { <p class="text-secondary">Aucune demande pour cette période.</p> }
-    <div class="table-responsive"><table class="table table-hover align-middle">
-      <thead><tr><th>Référence</th><th>Client</th><th>Montant</th><th>Durée</th><th>Canal</th><th>Déposée le</th><th>Statut et décision</th></tr></thead>
-      <tbody>@for (request of requests(); track request.reference) {
-        <tr>
-          <td>{{ request.reference }}</td><td>{{ request.ownerSubject }}</td><td>{{ request.amount | number:'1.2-2' }} DH</td><td>{{ request.durationMonths }} mois</td><td>{{ request.channel === 'ANGULAR' ? 'Espace client' : 'Telegram' }}</td><td>{{ request.submittedAt | date:'short' }}</td>
-          <td>
-            <span class="badge" [class.text-bg-warning]="request.status === 'PENDING'" [class.text-bg-success]="request.status === 'APPROVED'" [class.text-bg-danger]="request.status === 'REJECTED'">{{ statusLabel(request.status) }}</span>
-            @if (request.status === 'PENDING') {
-              <input class="form-control form-control-sm mt-2" [attr.aria-label]="'Motif du refus ' + request.reference" placeholder="Motif obligatoire pour refuser" [value]="reasons()[request.reference] || ''" (input)="setReason(request.reference, $any($event.target).value)">
-              <div class="d-flex gap-2 mt-2"><button class="btn btn-sm btn-success" (click)="decide(request, 'APPROVED')">Accepter</button><button class="btn btn-sm btn-outline-danger" (click)="decide(request, 'REJECTED')">Refuser</button></div>
-            } @else if (request.decisionReason) { <small class="d-block mt-1">{{ request.decisionReason }}</small> }
-          </td>
-        </tr>
-      }</tbody>
-    </table></div>
+  <section class="row g-3 advisor-metrics mb-4" aria-label="Indicateurs des demandes">
+    <div class="col-sm-6 col-xl-3"><article class="metric"><span class="metric-icon pending"><i class="bi bi-hourglass-split"></i></span><div><span>En attente</span><strong>{{ dashboard()?.pendingCount ?? 0 }}</strong></div></article></div>
+    <div class="col-sm-6 col-xl-3"><article class="metric"><span class="metric-icon approved"><i class="bi bi-check2-circle"></i></span><div><span>Acceptées</span><strong>{{ dashboard()?.approvedCount ?? 0 }}</strong></div></article></div>
+    <div class="col-sm-6 col-xl-3"><article class="metric"><span class="metric-icon rejected"><i class="bi bi-x-circle"></i></span><div><span>Refusées</span><strong>{{ dashboard()?.rejectedCount ?? 0 }}</strong></div></article></div>
+    <div class="col-sm-6 col-xl-3"><article class="metric"><span class="metric-icon time"><i class="bi bi-stopwatch"></i></span><div><span>Délai moyen</span><strong>{{ dashboard()?.averageDecisionHours ?? 0 | number:'1.1-1' }} <small>h</small></strong></div></article></div>
+  </section>
+
+  <section class="filter-card">
+    <div class="filter-title"><span class="feature-icon"><i class="bi bi-calendar-range"></i></span><div><h2>Filtrer les demandes</h2><p>Choisissez une période de dépôt pour affiner la liste.</p></div></div>
+    <div class="row g-3 align-items-end">
+      <div class="col-md-4"><label class="form-label" for="from">Date de début</label><input id="from" class="form-control" type="date" [ngModel]="from()" (ngModelChange)="from.set($event)"></div>
+      <div class="col-md-4"><label class="form-label" for="to">Date de fin</label><input id="to" class="form-control" type="date" [ngModel]="to()" (ngModelChange)="to.set($event)"></div>
+      <div class="col-md-4"><button class="btn btn-primary filter-button" type="button" (click)="load()"><i class="bi bi-funnel me-2"></i>Appliquer le filtre</button></div>
+    </div>
+  </section>
+
+  <section class="content-section advisor-list">
+    <div class="section-heading"><div><span class="section-eyebrow">Traitement des dossiers</span><h2>Demandes de crédit</h2><p class="section-kicker">Pour refuser une demande, indiquez un motif avant de confirmer.</p></div><span class="result-count"><i class="bi bi-list-check"></i>{{ requests().length }} dossier(s)</span></div>
+    @if (requests().length === 0) { <div class="empty-state"><div><i class="bi bi-inbox"></i><strong>Aucune demande à traiter</strong><p class="mb-0">Modifiez les dates ou revenez plus tard.</p></div></div> }
+    @else {
+      <div class="table-responsive table-wrap"><table class="table table-hover align-middle advisor-table">
+        <thead><tr><th>Référence</th><th>Client</th><th>Montant</th><th>Durée</th><th>Canal</th><th>Déposée le</th><th>Décision</th></tr></thead>
+        <tbody>@for (request of requests(); track request.reference) {
+          <tr>
+            <td><span class="advisor-reference"><i class="bi bi-file-earmark-text"></i>{{ request.reference }}</span></td>
+            <td><span class="client-chip"><i class="bi bi-person"></i>{{ request.ownerSubject }}</span></td>
+            <td class="advisor-amount">{{ request.amount | number:'1.2-2' }} <small>DH</small></td>
+            <td>{{ request.durationMonths }} mois</td>
+            <td><span class="channel-chip"><i class="bi" [class.bi-globe2]="request.channel === 'ANGULAR'" [class.bi-telegram]="request.channel === 'TELEGRAM'"></i>{{ request.channel === 'ANGULAR' ? 'Espace client' : 'Telegram' }}</span></td>
+            <td>{{ request.submittedAt | date:'short' }}</td>
+            <td class="decision-cell">
+              <span class="status-pill" [class.status-pending]="request.status === 'PENDING'" [class.status-approved]="request.status === 'APPROVED'" [class.status-rejected]="request.status === 'REJECTED'"><i class="bi" [class.bi-hourglass-split]="request.status === 'PENDING'" [class.bi-check-circle]="request.status === 'APPROVED'" [class.bi-x-circle]="request.status === 'REJECTED'"></i>{{ statusLabel(request.status) }}</span>
+              @if (request.status === 'PENDING') {
+                <input class="form-control form-control-sm mt-2" [attr.aria-label]="'Motif du refus ' + request.reference" placeholder="Motif requis en cas de refus" [value]="reasons()[request.reference] || ''" (input)="setReason(request.reference, $any($event.target).value)">
+                <div class="decision-actions mt-2"><button class="btn btn-sm btn-success" type="button" (click)="decide(request, 'APPROVED')"><i class="bi bi-check-lg me-1"></i>Accepter</button><button class="btn btn-sm btn-outline-danger" type="button" (click)="decide(request, 'REJECTED')"><i class="bi bi-x-lg me-1"></i>Refuser</button></div>
+              } @else if (request.decisionReason) { <small class="decision-reason"><i class="bi bi-chat-left-text me-1"></i>{{ request.decisionReason }}</small> }
+            </td>
+          </tr>
+        }</tbody>
+      </table></div>
+    }
   </section>
 </main>
+
+*** Add File: angular-front/src/app/advisor/advisor.css

@@ -1,47 +1,68 @@
-<main class="container py-4">
-  <div class="d-flex justify-content-between align-items-center mb-4">
-    <div><h1 class="h2 mb-1">Mes demandes de crédit</h1><p class="text-secondary mb-0">Suivez vos demandes et recevez les décisions du conseiller.</p></div>
-    <button class="btn btn-outline-primary" (click)="refresh()">Actualiser</button>
-  </div>
-
-  @if (message()) { <div class="alert alert-success" role="status">{{ message() }}</div> }
-  @if (error()) { <div class="alert alert-danger" role="alert">{{ error() }}</div> }
-
-  <div class="row g-4">
-    <section class="col-lg-6">
-      <div class="card h-100"><div class="card-body">
-        <h2 class="h5">Demander un crédit</h2>
-        <p class="text-secondary">Une demande est créée avec le statut « En attente ».</p>
-        <form (ngSubmit)="submit()" class="row g-3">
-          <div class="col-md-6"><label for="amount" class="form-label">Montant (DH)</label><input id="amount" name="amount" class="form-control" type="number" min="100" step="100" required [ngModel]="amount()" (ngModelChange)="amount.set($event)"></div>
-          <div class="col-md-6"><label for="duration" class="form-label">Durée (mois)</label><input id="duration" name="duration" class="form-control" type="number" min="1" max="360" required [ngModel]="durationMonths()" (ngModelChange)="durationMonths.set($event)"></div>
-          <div class="col-12"><button class="btn btn-primary" type="submit">Confirmer la demande</button></div>
-        </form>
-      </div></div>
-    </section>
-    <section class="col-lg-6">
-      <div class="card h-100"><div class="card-body">
-        <h2 class="h5">Lier Telegram</h2>
-        <p class="text-secondary">Générez un code puis envoyez-le au bot avec <code>/link CODE</code>.</p>
-        <button class="btn btn-outline-primary" (click)="createLinkCode()">Générer un code temporaire</button>
-        @if (linkCode()) { <p class="link-code mt-3 mb-0" aria-label="Code Telegram">{{ linkCode() }}</p> }
-      </div></div>
-    </section>
-  </div>
-
-  <section class="mt-5"><h2 class="h4">Historique</h2>
-    @if (requests().length === 0) { <p class="text-secondary">Aucune demande pour le moment.</p> }
-    <div class="table-responsive"><table class="table table-hover align-middle">
-      <thead><tr><th>Référence</th><th>Montant</th><th>Durée</th><th>Canal</th><th>Statut</th><th>Déposée le</th></tr></thead>
-      <tbody>@for (request of requests(); track request.reference) {
-        <tr><td>{{ request.reference }}</td><td>{{ request.amount | number:'1.2-2' }} DH</td><td>{{ request.durationMonths }} mois</td><td>{{ request.channel === 'ANGULAR' ? 'Espace client' : 'Telegram' }}</td><td><span class="badge" [class.text-bg-warning]="request.status === 'PENDING'" [class.text-bg-success]="request.status === 'APPROVED'" [class.text-bg-danger]="request.status === 'REJECTED'">{{ statusLabel(request.status) }}</span></td><td>{{ request.submittedAt | date:'medium' }}</td></tr>
-        @if (request.decisionReason) { <tr><td colspan="6" class="text-secondary">Motif : {{ request.decisionReason }}</td></tr> }
-      }</tbody>
-    </table></div>
+<main class="page-shell container py-4 py-lg-5">
+  <section class="page-hero credits-hero">
+    <div>
+      <span class="page-eyebrow"><i class="bi bi-credit-card-2-front"></i> Financement personnel</span>
+      <h1>Mes demandes de crédit</h1>
+      <p>Déposez une demande, suivez son traitement et retrouvez les décisions de votre conseiller.</p>
+    </div>
+    <button class="btn btn-outline-primary hero-refresh" type="button" (click)="refresh()"><i class="bi bi-arrow-clockwise me-2"></i>Actualiser</button>
   </section>
 
-  <section class="mt-4"><h2 class="h4">Notifications</h2>
-    @if (notifications().length === 0) { <p class="text-secondary">Aucune notification pour le moment.</p> }
-    <ul class="list-group">@for (notification of notifications(); track notification.eventId) { <li class="list-group-item"><strong>{{ notification.message }}</strong><small class="d-block text-secondary">{{ notification.createdAt | date:'medium' }}</small></li> }</ul>
+  @if (message()) { <div class="alert alert-success feedback-alert" role="status"><i class="bi bi-check-circle-fill"></i><span>{{ message() }}</span></div> }
+  @if (error()) { <div class="alert alert-danger feedback-alert" role="alert"><i class="bi bi-exclamation-triangle-fill"></i><span>{{ error() }}</span></div> }
+
+  <section class="credit-summary row g-3 mb-4" aria-label="Résumé des demandes">
+    <div class="col-sm-6 col-xl-4"><article class="summary-tile"><span class="summary-icon waiting"><i class="bi bi-hourglass-split"></i></span><div><span>En attente</span><strong>{{ countStatus('PENDING') }}</strong></div></article></div>
+    <div class="col-sm-6 col-xl-4"><article class="summary-tile"><span class="summary-icon approved"><i class="bi bi-check2-circle"></i></span><div><span>Acceptées</span><strong>{{ countStatus('APPROVED') }}</strong></div></article></div>
+    <div class="col-sm-6 col-xl-4"><article class="summary-tile"><span class="summary-icon rejected"><i class="bi bi-x-circle"></i></span><div><span>Refusées</span><strong>{{ countStatus('REJECTED') }}</strong></div></article></div>
+  </section>
+
+  <section class="row g-4 credit-actions">
+    <div class="col-xl-7">
+      <article class="feature-card request-card h-100">
+        <div class="feature-heading"><span class="feature-icon"><i class="bi bi-file-earmark-plus"></i></span><div><span class="card-kicker">Nouvelle demande</span><h2>Demander un crédit</h2></div></div>
+        <p class="feature-description">Choisissez le montant et la durée souhaités. Votre demande sera transmise au conseiller avec le statut « En attente ».</p>
+        <form (ngSubmit)="submit()" class="row g-3">
+          <div class="col-md-6"><label for="amount" class="form-label">Montant demandé <span>(DH)</span></label><div class="input-with-icon"><i class="bi bi-cash-coin"></i><input id="amount" name="amount" class="form-control" type="number" min="100" step="100" placeholder="Ex. 25 000" required [ngModel]="amount()" (ngModelChange)="amount.set($event)"></div></div>
+          <div class="col-md-6"><label for="duration" class="form-label">Durée de remboursement <span>(mois)</span></label><div class="input-with-icon"><i class="bi bi-calendar3"></i><input id="duration" name="duration" class="form-control" type="number" min="1" max="360" placeholder="Ex. 24" required [ngModel]="durationMonths()" (ngModelChange)="durationMonths.set($event)"></div></div>
+          <div class="col-12 d-flex align-items-center justify-content-between flex-wrap gap-3 pt-1"><span class="form-hint"><i class="bi bi-info-circle me-1"></i>Le conseiller vous informera de sa décision.</span><button class="btn btn-primary" type="submit"><i class="bi bi-send me-2"></i>Envoyer ma demande</button></div>
+        </form>
+      </article>
+    </div>
+    <div class="col-xl-5">
+      <article class="feature-card telegram-card h-100">
+        <div class="feature-heading"><span class="feature-icon telegram-icon"><i class="bi bi-telegram"></i></span><div><span class="card-kicker">Notifications mobiles</span><h2>Lier mon compte Telegram</h2></div></div>
+        <p class="feature-description">Recevez vos informations de crédit dans Telegram et consultez vos demandes depuis le bot.</p>
+        <ol class="telegram-steps">
+          <li><span>1</span><p>Créez un code temporaire avec le bouton ci-dessous.</p></li>
+          <li><span>2</span><p>Ouvrez votre bot et envoyez <code>/link CODE</code>.</p></li>
+          <li><span>3</span><p>Utilisez <code>/credits</code> pour retrouver vos demandes.</p></li>
+        </ol>
+        <button class="btn btn-outline-primary" type="button" (click)="createLinkCode()"><i class="bi bi-shield-lock me-2"></i>Générer un code temporaire</button>
+        @if (linkCode()) { <div class="link-code-panel mt-3" role="status"><span>Votre code de liaison</span><strong>{{ linkCode() }}</strong><small>Envoyez <code>/link {{ linkCode() }}</code> au bot avant son expiration.</small></div> }
+      </article>
+    </div>
+  </section>
+
+  <section class="content-section">
+    <div class="section-heading"><div><span class="section-eyebrow">Suivi personnel</span><h2>Historique des demandes</h2><p class="section-kicker">Les demandes envoyées depuis le site et Telegram apparaissent ici.</p></div><span class="result-count"><i class="bi bi-collection"></i>{{ requests().length }} demande(s)</span></div>
+    @if (requests().length === 0) { <div class="empty-state"><div><i class="bi bi-inbox"></i><strong>Aucune demande pour le moment</strong><p class="mb-0">Votre historique s’affichera ici après votre première demande.</p></div></div> }
+    @else {
+      <div class="table-responsive table-wrap"><table class="table table-hover align-middle credit-table">
+        <thead><tr><th>Référence</th><th>Montant</th><th>Durée</th><th>Canal</th><th>Statut</th><th>Déposée le</th></tr></thead>
+        <tbody>@for (request of requests(); track request.reference) {
+          <tr><td><span class="reference-cell"><i class="bi bi-hash"></i>{{ request.reference }}</span></td><td class="amount-cell">{{ request.amount | number:'1.2-2' }} <small>DH</small></td><td>{{ request.durationMonths }} mois</td><td><span class="channel-chip"><i class="bi" [class.bi-globe2]="request.channel === 'ANGULAR'" [class.bi-telegram]="request.channel === 'TELEGRAM'"></i>{{ request.channel === 'ANGULAR' ? 'Espace client' : 'Telegram' }}</span></td><td><span class="status-pill" [class.status-pending]="request.status === 'PENDING'" [class.status-approved]="request.status === 'APPROVED'" [class.status-rejected]="request.status === 'REJECTED'"><i class="bi" [class.bi-hourglass-split]="request.status === 'PENDING'" [class.bi-check-circle]="request.status === 'APPROVED'" [class.bi-x-circle]="request.status === 'REJECTED'"></i>{{ statusLabel(request.status) }}</span></td><td>{{ request.submittedAt | date:'medium' }}</td></tr>
+          @if (request.decisionReason) { <tr class="reason-row"><td colspan="6"><i class="bi bi-chat-left-text me-2"></i>Motif du conseiller : {{ request.decisionReason }}</td></tr> }
+        }</tbody>
+      </table></div>
+    }
+  </section>
+
+  <section class="content-section notifications-section">
+    <div class="section-heading"><div><span class="section-eyebrow">Mises à jour</span><h2>Notifications</h2><p class="section-kicker">Les décisions récentes de votre conseiller.</p></div></div>
+    @if (notifications().length === 0) { <div class="notification-empty"><i class="bi bi-bell"></i><span>Aucune notification pour le moment.</span></div> }
+    @else { <div class="notification-list">@for (notification of notifications(); track notification.eventId) { <article class="notification-item"><span class="notification-icon"><i class="bi bi-bell-fill"></i></span><div><strong>{{ notification.message }}</strong><small><i class="bi bi-clock me-1"></i>{{ notification.createdAt | date:'medium' }}</small></div></article> }</div> }
   </section>
 </main>
+
+*** Add File: angular-front/src/app/credits/credits.css

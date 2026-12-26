@@ -1,33 +1,73 @@
-<div class="p-3">
-  @if (loadingService.isLoading()){
-    <div class="spinner-border text-primary" role="status">
-      <span class="visually-hidden">Loading...</span>
-    </div>
-  }
-  @if (accounts$ | async; as state ){
-    @if (state.status==RequestStatus.ERROR){
-      <div class="text-danger">
-        {{state.errorMessage}}
+<main class="page-shell container py-4 py-lg-5">
+  @if (accounts$ | async; as state) {
+    <section class="page-hero accounts-hero">
+      <div>
+        <span class="page-eyebrow"><i class="bi bi-shield-check"></i> Espace bancaire sécurisé</span>
+        <h1>Vos comptes bancaires</h1>
+        <p>Retrouvez vos comptes, leurs soldes et leurs dernières informations au même endroit.</p>
       </div>
-    } @else if (state.status==RequestStatus.SUCCESS){
-      <table class="table">
-        <thead>
-        <tr>
-          <th>ID</th><th>Balance</th><th>Date</th><th>Type</th><th>CustomerId</th>
-        </tr>
-        </thead>
-        <tbody>
-          @for (acc of state.accounts ; track acc){
-            <tr>
-              <td>{{acc.id}}</td>
-              <td>{{acc.balance}}</td>
-              <td>{{acc.createdAt}}</td>
-              <td>{{acc.type}}</td>
-              <td>{{acc.customerId}}</td>
-            </tr>
-          }
-        </tbody>
-      </table>
+      <div class="hero-icon"><i class="bi bi-wallet2"></i></div>
+    </section>
+
+    @if (loadingService.isLoading()) {
+      <div class="loading-panel" role="status">
+        <span class="spinner-border spinner-border-sm" aria-hidden="true"></span>
+        <span>Chargement de vos comptes…</span>
+      </div>
+    }
+
+    @if (state.status === RequestStatus.ERROR) {
+      <div class="alert alert-danger d-flex align-items-center gap-2" role="alert">
+        <i class="bi bi-exclamation-triangle-fill"></i><span>{{ state.errorMessage }}</span>
+      </div>
+    } @else if (state.status === RequestStatus.SUCCESS) {
+      <section class="account-overview row g-3 mb-4" aria-label="Résumé des comptes">
+        <div class="col-md-4">
+          <article class="account-stat">
+            <span class="stat-icon teal"><i class="bi bi-collection"></i></span>
+            <div><span class="stat-label">Comptes au total</span><strong>{{ state.accounts?.length ?? 0 }}</strong></div>
+          </article>
+        </div>
+        <div class="col-md-4">
+          <article class="account-stat">
+            <span class="stat-icon gold"><i class="bi bi-cash-stack"></i></span>
+            <div><span class="stat-label">Solde cumulé</span><strong>{{ totalBalance(state.accounts ?? []) | number:'1.2-2' }} <small>DH</small></strong></div>
+          </article>
+        </div>
+        <div class="col-md-4">
+          <article class="account-stat">
+            <span class="stat-icon blue"><i class="bi bi-arrow-left-right"></i></span>
+            <div><span class="stat-label">Comptes courants</span><strong>{{ countType(state.accounts ?? [], 'CURRENT-ACCOUNT') }}</strong></div>
+          </article>
+        </div>
+      </section>
+
+      <section class="accounts-panel">
+        <div class="section-heading px-3 px-lg-4 pt-3 pt-lg-4">
+          <div><h2>Liste des comptes</h2><p class="section-kicker">Détail des comptes associés à votre espace client.</p></div>
+          <span class="result-count"><i class="bi bi-list-ul"></i> {{ state.accounts?.length ?? 0 }} résultat(s)</span>
+        </div>
+        @if ((state.accounts?.length ?? 0) === 0) {
+          <div class="empty-state m-3"><div><i class="bi bi-wallet2"></i><strong>Aucun compte à afficher</strong><p class="mb-0">Les comptes associés apparaîtront ici.</p></div></div>
+        } @else {
+          <div class="table-responsive table-wrap accounts-table-wrap">
+            <table class="table table-hover align-middle">
+              <thead><tr><th>Compte</th><th>Solde disponible</th><th>Date d’ouverture</th><th>Type de compte</th><th>Client</th></tr></thead>
+              <tbody>
+                @for (acc of state.accounts; track acc.id) {
+                  <tr>
+                    <td><span class="account-reference"><i class="bi bi-credit-card-2-front"></i><span>{{ acc.id }}</span></span></td>
+                    <td class="balance-cell">{{ acc.balance ?? 0 | number:'1.2-2' }} <small>DH</small></td>
+                    <td>{{ acc.createdAt | date:'mediumDate' }}</td>
+                    <td><span class="type-pill"><i class="bi" [class.bi-arrow-left-right]="acc.type === 'CURRENT-ACCOUNT'" [class.bi-piggy-bank]="acc.type !== 'CURRENT-ACCOUNT'"></i>{{ acc.type === 'CURRENT-ACCOUNT' ? 'Compte courant' : 'Compte épargne' }}</span></td>
+                    <td><span class="customer-pill">#{{ acc.customerId }}</span></td>
+                  </tr>
+                }
+              </tbody>
+            </table>
+          </div>
+        }
+      </section>
     }
   }
-</div>
+</main>

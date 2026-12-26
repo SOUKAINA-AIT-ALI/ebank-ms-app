@@ -1,15 +1,13 @@
 import {Component, inject} from '@angular/core';
 import {HttpClient} from '@angular/common/http';
-import {AsyncPipe} from '@angular/common';
+import {AsyncPipe, DatePipe, DecimalPipe} from '@angular/common';
 import {Account, AccountListState, RequestStatus} from '../model/account.model';
 import {catchError, map, Observable, of} from 'rxjs';
 import {LoadingService} from '../services/loading';
 
 @Component({
   selector: 'app-accounts',
-  imports: [
-    AsyncPipe
-  ],
+  imports: [AsyncPipe, DatePipe, DecimalPipe],
   templateUrl: './accounts.html',
   styleUrl: './accounts.css',
 })
@@ -28,4 +26,12 @@ export class Accounts {
       })
     )
   protected readonly RequestStatus = RequestStatus;
+
+  totalBalance(accounts: Account[] = []): number {
+    return accounts.reduce((total, account) => total + (account.balance ?? 0), 0);
+  }
+
+  countType(accounts: Account[] = [], type: string): number {
+    return accounts.filter((account) => account.type === type).length;
+  }
 }

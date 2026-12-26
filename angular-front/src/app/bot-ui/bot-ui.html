@@ -1,20 +1,35 @@
-<div class="p-3">
-  <div class="card-body">
-    <input [(ngModel)]="query" type="text" class="form-control m-2" style="display: inline; width: 80%">
-    <button (click)="askAgentSream()" class="btn btn-primary" style="display: inline">
-      <i class="bi bi-search"></i>
-    </button>
-    @if (loadingService.isLoading()){
-      <div class="spinner-border text-primary" role="status">
-        <span class="visually-hidden">Loading...</span>
+<main class="page-shell container py-4 py-lg-5">
+  <section class="page-hero assistant-hero">
+    <div><span class="page-eyebrow"><i class="bi bi-stars"></i> Accompagnement intelligent</span><h1>Assistant E-Bank</h1><p>Posez une question sur vos comptes ou les services bancaires. L’assistant vous répond dans cette page.</p></div>
+    <div class="hero-icon assistant-hero-icon"><i class="bi bi-chat-square-heart"></i></div>
+  </section>
+
+  <section class="assistant-layout">
+    <article class="assistant-card">
+      <div class="assistant-card-heading"><span class="assistant-avatar"><i class="bi bi-robot"></i></span><div><h2>Comment puis-je vous aider ?</h2><p>Écrivez une question en français, puis lancez la recherche.</p></div></div>
+      <form class="assistant-form" (ngSubmit)="askAgentSream()">
+        <label for="assistant-question" class="form-label">Votre question</label>
+        <div class="question-row"><input id="assistant-question" name="query" [(ngModel)]="query" type="text" class="form-control" placeholder="Ex. Quelle est la différence entre les types de comptes ?" autocomplete="off"><button type="submit" class="btn btn-primary" [disabled]="!query?.trim() || loadingService.isLoading()"><i class="bi bi-send me-sm-2"></i><span class="d-none d-sm-inline">Demander</span></button></div>
+      </form>
+      <div class="suggestion-heading"><i class="bi bi-lightning-charge"></i>Exemples de questions</div>
+      <div class="suggestion-list">
+        <button type="button" (click)="query = 'Comment consulter le solde de mes comptes ?'">Consulter mon solde</button>
+        <button type="button" (click)="query = 'Comment faire une demande de crédit ?'">Demander un crédit</button>
+        <button type="button" (click)="query = 'Comment lier mon compte à Telegram ?'">Lier Telegram</button>
       </div>
-    }
-  </div>
-  <div class="card-body">
-    @if (response$ | async; as resp){
-      @if (resp.type=='Response'){
-        <markdown [data] ="resp.content"></markdown>
+    </article>
+
+    <section class="assistant-answer" aria-live="polite">
+      <div class="answer-heading"><div><span class="section-eyebrow">Réponse de l’assistant</span><h2>Votre conversation</h2></div><span class="online-indicator"><i></i>Disponible</span></div>
+      @if (loadingService.isLoading()) { <div class="answer-loading"><span class="spinner-border spinner-border-sm" role="status"></span><div><strong>Je prépare une réponse…</strong><small>Cela peut prendre quelques instants.</small></div></div> }
+      @if (response$ | async; as resp) {
+        @if (resp.type === 'Response' && resp.content) { <article class="answer-message"><span class="answer-avatar"><i class="bi bi-robot"></i></span><div class="answer-bubble"><span class="answer-label">Assistant E-Bank</span><markdown [data]="resp.content"></markdown></div></article> }
+      } @else {
+        <div class="answer-empty"><span><i class="bi bi-chat-left-dots"></i></span><strong>Votre réponse apparaîtra ici</strong><p>Posez une question pour commencer la conversation.</p></div>
       }
-    }
-  </div>
-</div>
+      <p class="answer-note"><i class="bi bi-info-circle me-1"></i>Ne partagez pas de mot de passe, code secret ou information bancaire confidentielle.</p>
+    </section>
+  </section>
+</main>
+
+*** Add File: angular-front/src/app/bot-ui/bot-ui.css

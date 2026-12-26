@@ -82,6 +82,10 @@ export class Credits {
     });
   }
 
+  countStatus(status: CreditRequest['status']): number {
+    return this.requests().filter((request) => request.status === status).length;
+  }
+
   statusLabel(status: CreditRequest['status']): string {
     return ({ PENDING: 'En attente', APPROVED: 'Acceptée', REJECTED: 'Refusée' })[status];
   }

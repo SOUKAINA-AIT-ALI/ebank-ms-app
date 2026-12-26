@@ -1,12 +1,37 @@
 .bank-nav {
-  min-height: 4.25rem;
-  background: #132b3a;
-  box-shadow: 0 2px 12px rgb(16 42 56 / 12%);
+  position: sticky;
+  z-index: 20;
+  top: 0;
+  color: #fff;
+  background: linear-gradient(110deg, #102c3a, #163b49 66%, #124b4b);
+  box-shadow: 0 8px 24px rgb(12 37 49 / 16%);
 }
+.nav-shell { display: flex; min-height: 78px; align-items: center; gap: clamp(1rem, 3vw, 2.6rem); }
+.bank-brand { display: inline-flex; flex: 0 0 auto; align-items: center; gap: .7rem; color: #fff; text-decoration: none; }
+.brand-mark { display: grid; width: 2.7rem; height: 2.7rem; place-items: center; border: 1px solid rgb(255 255 255 / 18%); border-radius: .85rem; color: #f6cf76; background: rgb(255 255 255 / 8%); font-size: 1.3rem; }
+.brand-copy { display: grid; line-height: 1.15; }
+.brand-copy strong { font-size: 1.16rem; letter-spacing: -.02em; }
+.brand-copy small { margin-top: .18rem; color: rgb(255 255 255 / 62%); font-size: .63rem; letter-spacing: .06em; text-transform: uppercase; }
+.nav-links { display: flex; flex: 1; align-items: center; gap: .35rem; }
+.nav-links .nav-link { display: inline-flex; align-items: center; gap: .5rem; padding: .7rem .9rem; border: 1px solid transparent; border-radius: .7rem; color: rgb(255 255 255 / 72%); font-size: .9rem; font-weight: 650; text-decoration: none; transition: .16s ease; }
+.nav-links .nav-link:hover, .nav-links .nav-link:focus { color: #fff; background: rgb(255 255 255 / 8%); }
+.nav-links .nav-link.active { border-color: rgb(255 255 255 / 13%); color: #fff; background: rgb(255 255 255 / 12%); box-shadow: inset 0 -2px #e4b94f; }
+.nav-links .nav-link i { color: #a9d8cf; font-size: 1rem; }
+.account-actions { display: flex; flex: 0 0 auto; align-items: center; gap: .7rem; }
+.user-chip { display: inline-flex; align-items: center; gap: .45rem; padding: .48rem .72rem; border: 1px solid rgb(255 255 255 / 14%); border-radius: 999px; color: #f4f8f8; background: rgb(255 255 255 / 8%); font-size: .82rem; font-weight: 650; }
+.user-chip i { color: #f6cf76; }
+.btn-nav-logout, .btn-nav-login { min-height: 37px; border: 1px solid rgb(255 255 255 / 26%); border-radius: .65rem; color: #fff; background: transparent; font-weight: 650; }
+.btn-nav-logout:hover { border-color: #fff; color: var(--bank-navy); background: #fff; }
+.btn-nav-login { border-color: #f0c45e; color: #1c3440; background: #f0c45e; }
+.btn-nav-login:hover { border-color: #ffda7c; color: #1c3440; background: #ffda7c; }
 
-.bank-nav .nav-link { color: rgb(255 255 255 / 78%); }
-.bank-nav .nav-link:hover, .bank-nav .nav-link:focus { color: #fff; }
-
-@media (max-width: 991px) {
-  .bank-nav .navbar-nav { padding: .75rem 0; }
+@media (max-width: 980px) {
+  .nav-shell { flex-wrap: wrap; gap: .65rem 1rem; padding-top: .75rem; padding-bottom: .75rem; }
+  .nav-links { order: 3; width: 100%; overflow-x: auto; }
+  .account-actions { margin-left: auto; }
+}
+@media (max-width: 520px) {
+  .nav-links .nav-link { flex-direction: column; gap: .22rem; min-width: 4.7rem; padding: .55rem .65rem; font-size: .72rem; }
+  .user-chip { max-width: 7.8rem; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .btn-nav-logout { padding-right: .6rem; padding-left: .6rem; }
 }
