@@ -93,20 +93,22 @@ Les résultats ci-dessous sont ceux visibles dans le document de captures fourni
 
 ### Test 1 — Eureka
 
-Ouvre le tableau de bord à [http://localhost:8761](http://localhost:8761). La capture montre les services suivants enregistrés avec le statut **UP** :
+Ouvre le tableau de bord à [http://localhost:8761](http://localhost:8761). La capture montre les six microservices suivants enregistrés avec le statut **UP** :
 
 | Service enregistré | Statut observé | Instance / port |
 |---|---|---:|
+| `CREDIT-SERVICE` | UP (1 instance) | `8059` |
 | `CUSTOMER-SERVICE` | UP (1 instance) | `8056` |
 | `EBANK-BOT` | UP (1 instance) | `8058` |
 | `EBANK-SERVICE` | UP (1 instance) | `8057` |
 | `GATEWAY-SERVICE` | UP (1 instance) | `9999` |
+| `NOTIFICATION-SERVICE` | UP (1 instance) | `8060` |
 
 `discovery-service` héberge Eureka sur le port `8761` ; il est le registre et n’apparaît pas comme instance cliente dans le tableau de la capture.
 
-![Tableau de bord Eureka avec les services applicatifs UP](docs/screenshots/eureka-dashboard.png)
+![Tableau de bord Eureka avec les six microservices enregistrés UP](docs/screenshots/eureka-final.png)
 
-*Capture du tableau de bord Eureka fournie avec les résultats de test.*
+*Capture du tableau de bord Eureka montrant les six microservices enregistrés et opérationnels.*
 
 ### Test 2 — API du chatbot avec Swagger
 
