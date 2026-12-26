@@ -1,0 +1,12 @@
+.bank-nav {
+  min-height: 4.25rem;
+  background: #132b3a;
+  box-shadow: 0 2px 12px rgb(16 42 56 / 12%);
+}
+
+.bank-nav .nav-link { color: rgb(255 255 255 / 78%); }
+.bank-nav .nav-link:hover, .bank-nav .nav-link:focus { color: #fff; }
+
+@media (max-width: 991px) {
+  .bank-nav .navbar-nav { padding: .75rem 0; }
+}

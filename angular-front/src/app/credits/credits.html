@@ -1,0 +1,47 @@
+<main class="container py-4">
+  <div class="d-flex justify-content-between align-items-center mb-4">
+    <div><h1 class="h2 mb-1">Mes demandes de crédit</h1><p class="text-secondary mb-0">Suivez vos demandes et recevez les décisions du conseiller.</p></div>
+    <button class="btn btn-outline-primary" (click)="refresh()">Actualiser</button>
+  </div>
+
+  @if (message()) { <div class="alert alert-success" role="status">{{ message() }}</div> }
+  @if (error()) { <div class="alert alert-danger" role="alert">{{ error() }}</div> }
+
+  <div class="row g-4">
+    <section class="col-lg-6">
+      <div class="card h-100"><div class="card-body">
+        <h2 class="h5">Demander un crédit</h2>
+        <p class="text-secondary">Une demande est créée avec le statut « En attente ».</p>
+        <form (ngSubmit)="submit()" class="row g-3">
+          <div class="col-md-6"><label for="amount" class="form-label">Montant (DH)</label><input id="amount" name="amount" class="form-control" type="number" min="100" step="100" required [ngModel]="amount()" (ngModelChange)="amount.set($event)"></div>
+          <div class="col-md-6"><label for="duration" class="form-label">Durée (mois)</label><input id="duration" name="duration" class="form-control" type="number" min="1" max="360" required [ngModel]="durationMonths()" (ngModelChange)="durationMonths.set($event)"></div>
+          <div class="col-12"><button class="btn btn-primary" type="submit">Confirmer la demande</button></div>
+        </form>
+      </div></div>
+    </section>
+    <section class="col-lg-6">
+      <div class="card h-100"><div class="card-body">
+        <h2 class="h5">Lier Telegram</h2>
+        <p class="text-secondary">Générez un code puis envoyez-le au bot avec <code>/link CODE</code>.</p>
+        <button class="btn btn-outline-primary" (click)="createLinkCode()">Générer un code temporaire</button>
+        @if (linkCode()) { <p class="link-code mt-3 mb-0" aria-label="Code Telegram">{{ linkCode() }}</p> }
+      </div></div>
+    </section>
+  </div>
+
+  <section class="mt-5"><h2 class="h4">Historique</h2>
+    @if (requests().length === 0) { <p class="text-secondary">Aucune demande pour le moment.</p> }
+    <div class="table-responsive"><table class="table table-hover align-middle">
+      <thead><tr><th>Référence</th><th>Montant</th><th>Durée</th><th>Canal</th><th>Statut</th><th>Déposée le</th></tr></thead>
+      <tbody>@for (request of requests(); track request.reference) {
+        <tr><td>{{ request.reference }}</td><td>{{ request.amount | number:'1.2-2' }} DH</td><td>{{ request.durationMonths }} mois</td><td>{{ request.channel === 'ANGULAR' ? 'Espace client' : 'Telegram' }}</td><td><span class="badge" [class.text-bg-warning]="request.status === 'PENDING'" [class.text-bg-success]="request.status === 'APPROVED'" [class.text-bg-danger]="request.status === 'REJECTED'">{{ statusLabel(request.status) }}</span></td><td>{{ request.submittedAt | date:'medium' }}</td></tr>
+        @if (request.decisionReason) { <tr><td colspan="6" class="text-secondary">Motif : {{ request.decisionReason }}</td></tr> }
+      }</tbody>
+    </table></div>
+  </section>
+
+  <section class="mt-4"><h2 class="h4">Notifications</h2>
+    @if (notifications().length === 0) { <p class="text-secondary">Aucune notification pour le moment.</p> }
+    <ul class="list-group">@for (notification of notifications(); track notification.eventId) { <li class="list-group-item"><strong>{{ notification.message }}</strong><small class="d-block text-secondary">{{ notification.createdAt | date:'medium' }}</small></li> }</ul>
+  </section>
+</main>

@@ -1,0 +1,12 @@
+.metric {
+  display: grid;
+  gap: .35rem;
+  height: 100%;
+  padding: 1rem 1.15rem;
+  border: 1px solid #dee2e6;
+  border-radius: .6rem;
+  background: #fff;
+}
+
+.metric span { color: #667085; }
+.metric strong { font-size: 1.65rem; }

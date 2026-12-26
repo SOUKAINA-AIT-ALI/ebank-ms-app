@@ -1,0 +1,41 @@
+<main class="container py-4">
+  <h1 class="h2 mb-1">Espace conseiller</h1>
+  <p class="text-secondary">Suivez et traitez les demandes de crédit de tous les clients.</p>
+  @if (error()) { <div class="alert alert-danger" role="alert">{{ error() }}</div> }
+  @if (message()) { <div class="alert alert-success" role="status">{{ message() }}</div> }
+
+  <section class="row g-3 my-3" aria-label="Indicateurs des demandes">
+    <div class="col-sm-6 col-xl"><div class="metric"><span>En attente</span><strong>{{ dashboard()?.pendingCount ?? 0 }}</strong></div></div>
+    <div class="col-sm-6 col-xl"><div class="metric"><span>Acceptées</span><strong>{{ dashboard()?.approvedCount ?? 0 }}</strong></div></div>
+    <div class="col-sm-6 col-xl"><div class="metric"><span>Refusées</span><strong>{{ dashboard()?.rejectedCount ?? 0 }}</strong></div></div>
+    <div class="col-sm-6 col-xl"><div class="metric"><span>Délai moyen</span><strong>{{ dashboard()?.averageDecisionHours ?? 0 | number:'1.1-1' }} h</strong></div></div>
+  </section>
+
+  <section class="card mb-4"><div class="card-body">
+    <h2 class="h5">Filtrer par date de dépôt</h2>
+    <div class="row g-3 align-items-end">
+      <div class="col-md-4"><label class="form-label" for="from">Du</label><input id="from" class="form-control" type="date" [ngModel]="from()" (ngModelChange)="from.set($event)"></div>
+      <div class="col-md-4"><label class="form-label" for="to">Au</label><input id="to" class="form-control" type="date" [ngModel]="to()" (ngModelChange)="to.set($event)"></div>
+      <div class="col-md-4"><button class="btn btn-primary" (click)="load()">Appliquer</button></div>
+    </div>
+  </div></section>
+
+  <section><h2 class="h4">Demandes</h2>
+    @if (requests().length === 0) { <p class="text-secondary">Aucune demande pour cette période.</p> }
+    <div class="table-responsive"><table class="table table-hover align-middle">
+      <thead><tr><th>Référence</th><th>Client</th><th>Montant</th><th>Durée</th><th>Canal</th><th>Déposée le</th><th>Statut et décision</th></tr></thead>
+      <tbody>@for (request of requests(); track request.reference) {
+        <tr>
+          <td>{{ request.reference }}</td><td>{{ request.ownerSubject }}</td><td>{{ request.amount | number:'1.2-2' }} DH</td><td>{{ request.durationMonths }} mois</td><td>{{ request.channel === 'ANGULAR' ? 'Espace client' : 'Telegram' }}</td><td>{{ request.submittedAt | date:'short' }}</td>
+          <td>
+            <span class="badge" [class.text-bg-warning]="request.status === 'PENDING'" [class.text-bg-success]="request.status === 'APPROVED'" [class.text-bg-danger]="request.status === 'REJECTED'">{{ statusLabel(request.status) }}</span>
+            @if (request.status === 'PENDING') {
+              <input class="form-control form-control-sm mt-2" [attr.aria-label]="'Motif du refus ' + request.reference" placeholder="Motif obligatoire pour refuser" [value]="reasons()[request.reference] || ''" (input)="setReason(request.reference, $any($event.target).value)">
+              <div class="d-flex gap-2 mt-2"><button class="btn btn-sm btn-success" (click)="decide(request, 'APPROVED')">Accepter</button><button class="btn btn-sm btn-outline-danger" (click)="decide(request, 'REJECTED')">Refuser</button></div>
+            } @else if (request.decisionReason) { <small class="d-block mt-1">{{ request.decisionReason }}</small> }
+          </td>
+        </tr>
+      }</tbody>
+    </table></div>
+  </section>
+</main>

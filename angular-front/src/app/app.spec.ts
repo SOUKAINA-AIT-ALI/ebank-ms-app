@@ -22,7 +22,8 @@ describe('App', () => {
     fixture.detectChanges();
     await fixture.whenStable();
     const compiled = fixture.nativeElement as HTMLElement;
-    expect(compiled.textContent).toContain('Accounts');
-    expect(compiled.textContent).toContain('Bot');
+    expect(compiled.textContent).toContain('Comptes');
+    expect(compiled.textContent).toContain('Assistant');
+    expect(compiled.textContent).toContain('Mes crédits');
   });
 });
