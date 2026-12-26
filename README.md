@@ -129,38 +129,37 @@ Résultat de la consultation des comptes du client 1 :
 
 Les services exposent aussi leurs endpoints OpenAPI : clients sur `http://localhost:8056/swagger-ui.html`, comptes sur `http://localhost:8057/swagger-ui.html` et chatbot sur `http://localhost:8058/swagger-ui.html`.
 
-### Test 3 — Interface Angular
+### Test 3 — Interfaces Angular (nouveau design)
 
-#### Scénario A — Ajout d’un compte par le chatbot
+Connecte-toi avec `client1` pour les pages client. Les captures ci-dessous montrent les écrans actuels, avec la nouvelle navigation bleu nuit et les cartes de synthèse.
 
-Dans l’onglet **Bot**, saisir le prompt suivant :
+#### Comptes — `http://localhost:4200/accounts`
 
-```text
-je veux ajouter un compte bancaire avec balance=3400 de type CURRENT-ACCOUNT et customerid=1
-```
+Le tableau de bord affiche le nombre de comptes, le solde cumulé, le nombre de comptes courants et le détail de chaque compte (solde, date, type et client).
 
-La réponse affichée est une liste à puces contenant l’identifiant généré, le type `CURRENT-ACCOUNT`, le solde `3400.0`, la date de création et l’identifiant client `1`. Le compte est ensuite visible dans la liste des comptes.
+![Nouvelle interface des comptes avec résumé et tableau bancaire](docs/screenshots/ui-comptes-final.png)
 
-![Ajout d’un compte bancaire depuis l’interface Angular](docs/screenshots/angular-account-created.png)
+#### Mes crédits — `http://localhost:4200/credits`
 
-#### Scénario B — Consultation des comptes du client 1
+Le client peut déposer une demande, générer un code de liaison Telegram, consulter les demandes déposées par le site ou Telegram et lire les décisions et notifications du conseiller. Le scénario de démonstration illustré comprend six demandes et six notifications.
 
-Dans l’onglet **Bot**, saisir :
+![Nouvelle interface des demandes de crédit et notifications client](docs/screenshots/credit-demo-client-history-notifications.png)
 
-```text
-je veux liste des comptes bancaires du client 1
-```
+#### Assistant — `http://localhost:4200/bot`
 
-La réponse affichée présente les comptes associés au client 1 en liste à puces, avec leur ID, type, solde, date de création et ID du client. Dans la capture fournie, 7 comptes sont affichés, dont les comptes ajoutés pendant les essais précédents.
+Saisis une question dans le champ, par exemple « Comment utiliser un compte courant ? ». Les suggestions remplissent aussi le champ et l’assistant affiche sa réponse dans la carte de conversation.
 
-![Réponse du chatbot Angular avec les comptes du client 1](docs/screenshots/angular-customer-accounts.png)
+![Nouvelle interface de l’assistant avec une réponse affichée](docs/screenshots/ui-assistant-final.png)
 
-#### Scénario C — Consultation du tableau brut des comptes
+#### Conseiller — `http://localhost:4200/advisor`
 
-Dans l’onglet **Accounts**, l’interface affiche les comptes reçus de l’API sous forme de tableau. Les colonnes visibles sont `ID`, `Balance`, `Date`, `Type` et `CustomerId`. La capture montre les comptes de test initiaux ainsi que les deux comptes créés pendant les scénarios du chatbot.
+Connecte-toi avec `advisor1`. Le tableau de bord résume les demandes en attente, acceptées et refusées; le filtre permet de limiter les résultats par date. Pour refuser une demande, saisis d’abord un motif, puis clique sur **Refuser**. **Accepter** enregistre directement la décision.
 
-![Tableau Angular des comptes bancaires](docs/screenshots/angular-accounts-table.png)
+![Espace conseiller avec les demandes en attente et les actions de décision](docs/screenshots/credit-demo-advisor-pending.png)
 
+Après traitement de deux demandes par acceptation et deux par refus, le client voit les notifications correspondantes dans **Mes crédits**.
+
+![Espace conseiller après les décisions de démonstration](docs/screenshots/credit-demo-advisor-final.png)
 ## Endpoints API principaux
 
 | Usage | URL |
@@ -228,17 +227,9 @@ Le jeton Telegram est nécessaire pour recevoir les messages Telegram. Il n’es
 7. Connecte-toi comme `client2` et vérifie qu’il ne voit que ses demandes. Le rôle `CLIENT` ne peut pas ouvrir l’espace conseiller ni appeler ses routes de décision.
 8. Pour vérifier la reprise des notifications, arrête `notification-service`, traite une demande, redémarre le consommateur et vérifie la notification côté client. Le traitement d’un même `eventId` ne doit pas créer de doublon.
 
-### Captures d’écran récentes
+### Captures du parcours de crédit
 
-Les anciennes captures du parcours comptes et chatbot sont conservées plus haut dans `docs/screenshots/`. Les captures de la validation crédit comprennent :
-
-- [Eureka avec les services enregistrés](docs/screenshots/eureka-final.png)
-- [Demandes en attente dans l’espace conseiller](docs/screenshots/advisor-requests-pending.png)
-- [Demande Telegram acceptée et notification côté client](docs/screenshots/client-credit-approved-notification.png)
-- [Espace conseiller avec quatre nouvelles demandes en attente](docs/screenshots/credit-demo-advisor-pending.png)
-- [Espace conseiller après les décisions : trois demandes acceptées et trois refusées](docs/screenshots/credit-demo-advisor-final.png)
-- [Historique du client et six notifications](docs/screenshots/credit-demo-client-history-notifications.png)
-
-Quatre demandes de démonstration ont été ajoutées depuis l’espace client : deux ont été acceptées et deux refusées avec un motif. Les données locales du service crédit sont conservées dans sa base H2.
-
+- [Demandes encore en attente dans l’espace conseiller](docs/screenshots/credit-demo-advisor-pending.png)
+- [Demandes après les décisions du conseiller](docs/screenshots/credit-demo-advisor-final.png)
+- [Historique client avec six notifications](docs/screenshots/credit-demo-client-history-notifications.png)
 Avant de partager une capture, masque les codes Telegram encore valides et toute donnée personnelle inutile.
