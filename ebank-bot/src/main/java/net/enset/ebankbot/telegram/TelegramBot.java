@@ -26,9 +26,11 @@ public class TelegramBot extends TelegramLongPollingBot {
     private String telegramBotToken;
 
     private final EbankAIAgent aiAgent;
+    private final CreditTelegramFlow creditFlow;
 
-    public TelegramBot(EbankAIAgent aiAgent) {
+    public TelegramBot(EbankAIAgent aiAgent, CreditTelegramFlow creditFlow) {
         this.aiAgent = aiAgent;
+        this.creditFlow = creditFlow;
     }
 
     @PostConstruct
@@ -58,7 +60,13 @@ public class TelegramBot extends TelegramLongPollingBot {
             logger.info("Message Telegram reçu (chat {})", chatId);
 
             if (messageText != null && (messageText.equals("/start") || messageText.equals("/help"))) {
-                sendTextMessage(chatId, "Bonjour ! Posez-moi une question sur les clients ou les comptes bancaires.");
+                sendTextMessage(chatId, "Bonjour ! Posez une question sur les comptes, ou utilisez /link CODE pour lier votre compte et /credit pour une demande de crédit.");
+                return;
+            }
+
+            String creditReply = creditFlow.handle(chatId, messageText);
+            if (creditReply != null) {
+                sendTextMessage(chatId, creditReply);
                 return;
             }
 

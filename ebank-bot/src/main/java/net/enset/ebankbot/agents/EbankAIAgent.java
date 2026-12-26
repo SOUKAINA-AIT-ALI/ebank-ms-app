@@ -5,6 +5,7 @@ import org.springframework.ai.chat.client.advisor.MessageChatMemoryAdvisor;
 import org.springframework.ai.chat.memory.ChatMemory;
 import org.springframework.ai.chat.prompt.Prompt;
 import org.springframework.ai.tool.ToolCallbackProvider;
+import org.springframework.ai.tool.ToolCallback;
 import org.springframework.stereotype.Service;
 import reactor.core.publisher.Flux;
 
@@ -36,7 +37,9 @@ public class EbankAIAgent {
                 Si vous n'avez pas assez d'informations, répondez : JE NE SAIS PAS.
                 """) // ← NOUVEAU : le prompt système
                 .defaultAdvisors(MessageChatMemoryAdvisor.builder(chatMemory).build())
-                .defaultTools(tools)
+                .defaultTools(java.util.Arrays.stream(tools.getToolCallbacks())
+                        .filter(tool -> !tool.getToolDefinition().name().toLowerCase().contains("credit"))
+                        .toArray(ToolCallback[]::new))
                 .build();
     }
 

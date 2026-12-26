@@ -1,0 +1,58 @@
+{
+  "realm": "ebank",
+  "enabled": true,
+  "displayName": "E-Bank - Environnement local",
+  "roles": {
+    "realm": [
+      { "name": "CLIENT", "description": "Consulter et deposer ses propres demandes" },
+      { "name": "ADVISOR", "description": "Consulter et traiter les demandes de credit" }
+    ]
+  },
+  "clients": [
+    {
+      "clientId": "angular-front",
+      "name": "Interface Angular E-Bank",
+      "enabled": true,
+      "publicClient": true,
+      "standardFlowEnabled": true,
+      "directAccessGrantsEnabled": false,
+      "implicitFlowEnabled": false,
+      "serviceAccountsEnabled": false,
+      "rootUrl": "http://localhost:4200",
+      "redirectUris": ["http://localhost:4200/*"],
+      "webOrigins": ["http://localhost:4200"]
+    }
+  ],
+  "users": [
+    {
+      "username": "client1",
+      "enabled": true,
+      "email": "client1@ebank.local",
+      "emailVerified": true,
+      "firstName": "Client",
+      "lastName": "Un",
+      "credentials": [{ "type": "password", "value": "Client123!", "temporary": false }],
+      "realmRoles": ["CLIENT"]
+    },
+    {
+      "username": "client2",
+      "enabled": true,
+      "email": "client2@ebank.local",
+      "emailVerified": true,
+      "firstName": "Client",
+      "lastName": "Deux",
+      "credentials": [{ "type": "password", "value": "Client123!", "temporary": false }],
+      "realmRoles": ["CLIENT"]
+    },
+    {
+      "username": "advisor1",
+      "enabled": true,
+      "email": "advisor1@ebank.local",
+      "emailVerified": true,
+      "firstName": "Conseiller",
+      "lastName": "Demo",
+      "credentials": [{ "type": "password", "value": "Advisor123!", "temporary": false }],
+      "realmRoles": ["ADVISOR"]
+    }
+  ]
+}
