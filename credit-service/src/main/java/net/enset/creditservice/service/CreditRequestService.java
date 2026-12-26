@@ -67,6 +67,14 @@ public class CreditRequestService {
     }
 
     @Transactional(readOnly = true)
+    public List<CreditRequestView> findTelegramMine(String telegramChatId) {
+        TelegramAccountLink link = telegramLinks.findById(telegramChatId)
+                .orElseThrow(() -> new ResponseStatusException(HttpStatus.FORBIDDEN,
+                        "Telegram chat is not linked to an E-Bank account."));
+        return findMine(link.getOwnerSubject());
+    }
+
+    @Transactional(readOnly = true)
     public List<CreditRequestView> findForAdvisor(LocalDate from, LocalDate to) {
         return findByPeriod(from, to).stream().map(CreditRequestView::from).toList();
     }

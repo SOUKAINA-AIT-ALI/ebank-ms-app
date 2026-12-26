@@ -9,6 +9,8 @@ import org.springframework.ai.mcp.annotation.McpToolParam;
 import org.springframework.stereotype.Component;
 
 import java.math.BigDecimal;
+import java.util.List;
+import java.util.stream.Collectors;
 
 @Component
 public class CreditMcpTools {
@@ -35,5 +37,23 @@ public class CreditMcpTools {
             @McpToolParam(description = "Durée demandée, en mois") int durationMonths) {
         return creditRequests.submitTelegram(telegramChatId,
                 new CreditRequestInput(amount, durationMonths));
+    }
+
+    @McpTool(description = "Lists the linked Telegram client's credit requests and their current statuses.")
+    public String getTelegramCreditRequests(
+            @McpToolParam(description = "Telegram conversation ID authenticated by the bot") String telegramChatId) {
+        List<CreditRequestView> requests = creditRequests.findTelegramMine(telegramChatId);
+        if (requests.isEmpty()) return "Aucune demande de cr\u00e9dit n'est associ\u00e9e \u00e0 ce compte.";
+        return requests.stream().map(request -> {
+            String status = switch (request.status()) {
+                case PENDING -> "En attente";
+                case APPROVED -> "Accept\u00e9e";
+                case REJECTED -> "Refus\u00e9e";
+            };
+            String reason = request.decisionReason() == null || request.decisionReason().isBlank()
+                    ? "" : " Motif : " + request.decisionReason();
+            return request.reference() + " — " + request.amount().stripTrailingZeros().toPlainString()
+                    + " DH sur " + request.durationMonths() + " mois — " + status + "." + reason;
+        }).collect(Collectors.joining("\n"));
     }
 }

@@ -16,10 +16,11 @@ import static org.mockito.Mockito.when;
 class CreditTelegramFlowTest {
     private final ToolCallbackProvider provider = mock(ToolCallbackProvider.class);
     private final ToolCallback createRequest = callback("credit_createCreditRequestFromTelegram");
+    private final ToolCallback listRequests = callback("credit_getTelegramCreditRequests");
     private final CreditTelegramFlow flow = new CreditTelegramFlow(provider);
 
     CreditTelegramFlowTest() {
-        when(provider.getToolCallbacks()).thenReturn(new ToolCallback[]{createRequest});
+        when(provider.getToolCallbacks()).thenReturn(new ToolCallback[]{createRequest, listRequests});
         when(createRequest.call(anyString())).thenReturn("CR-TEST-42");
     }
 
@@ -54,6 +55,15 @@ class CreditTelegramFlowTest {
         flow.handle(42L, "24");
 
         assertEquals("Demande créée : CR-TEST-42", flow.handle(42L, "CONFIRMER"));
+    }
+
+    @Test
+    void telegramClientCanConsultTheirCreditStatuses() {
+        when(listRequests.call(anyString())).thenReturn(
+                "[{\"text\":\"CR-TEST-42 - 8000 DH sur 18 mois - Acceptée.\"}]");
+
+        assertEquals("CR-TEST-42 - 8000 DH sur 18 mois - Acceptée.", flow.handle(42L, "/credits"));
+        verify(listRequests).call("{\"telegramChatId\":\"42\"}");
     }
 
     private ToolCallback callback(String name) {

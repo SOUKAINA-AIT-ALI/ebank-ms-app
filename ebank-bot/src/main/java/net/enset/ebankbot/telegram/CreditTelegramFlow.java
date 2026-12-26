@@ -30,6 +30,9 @@ public class CreditTelegramFlow {
             if (!code.matches("\\d{6}")) return "Le code doit contenir 6 chiffres. Récupérez-le dans votre espace E-Bank.";
             return call("linkTelegramAccount", "{\"code\":\"" + code + "\",\"telegramChatId\":\"" + chatId + "\"}");
         }
+        if (lower.equals("/credits") || lower.equals("/mescredits")) {
+            return call("getTelegramCreditRequests", "{\"telegramChatId\":\"" + chatId + "\"}");
+        }
         if (lower.equals("/credit")) {
             conversations.put(chatId, new Conversation());
             return "Quel montant souhaitez-vous demander en DH ? (minimum 100 DH)";

@@ -81,6 +81,28 @@ class CreditRequestServiceTest {
     }
 
     @Test
+    void telegramStatusLookupUsesOnlyTheLinkedBankIdentity() {
+        when(telegramLinks.findById("chat-42")).thenReturn(Optional.of(
+                new TelegramAccountLink("chat-42", "verified-client", clock.instant())));
+        when(requests.findAllByOwnerSubjectOrderBySubmittedAtDesc("verified-client"))
+                .thenReturn(java.util.List.of(new CreditRequest("CR-TELEGRAM", "verified-client", null,
+                        new BigDecimal("8000"), 18, CreditChannel.TELEGRAM, clock.instant())));
+
+        var results = service.findTelegramMine("chat-42");
+
+        assertEquals(1, results.size());
+        assertEquals("CR-TELEGRAM", results.getFirst().reference());
+        assertEquals("verified-client", results.getFirst().ownerSubject());
+    }
+
+    @Test
+    void telegramStatusLookupRequiresALinkedChat() {
+        when(telegramLinks.findById("chat-42")).thenReturn(Optional.empty());
+
+        assertThrows(ResponseStatusException.class, () -> service.findTelegramMine("chat-42"));
+    }
+
+    @Test
     void advisorCannotDecideARequestTwice() {
         CreditRequest request = new CreditRequest("CR-1", "client-1", null,
                 new BigDecimal("5000.00"), 12, CreditChannel.ANGULAR, clock.instant());
