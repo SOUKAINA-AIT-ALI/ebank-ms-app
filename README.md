@@ -17,7 +17,7 @@ Application bancaire de démonstration construite autour de microservices Spring
 | `Kafka` | Broker local pour les événements de crédit, topic `credit-events` | `9092` |
 | `Keycloak` | Fournisseur OIDC, realm `ebank`, rôles `CLIENT` et `ADVISOR` | `8180` |
 
-Eureka enregistre les six microservices applicatifs. Le schéma ci-dessous distingue les deux façons de déposer un crédit : le client connecté dans Angular et le client lié dans Telegram. Pour le détail du cycle de vie et de la sécurité, voir [docs/architecture.md](docs/architecture.md).
+Eureka enregistre les six microservices applicatifs. Le schéma ci-dessous distingue les deux façons de déposer un crédit : le client connecté dans Angular et le client lié dans Telegram.
 
 ```mermaid
 flowchart LR
