@@ -64,5 +64,3 @@
     @else { <div class="notification-list">@for (notification of notifications(); track notification.eventId) { <article class="notification-item"><span class="notification-icon"><i class="bi bi-bell-fill"></i></span><div><strong>{{ notification.message }}</strong><small><i class="bi bi-clock me-1"></i>{{ notification.createdAt | date:'medium' }}</small></div></article> }</div> }
   </section>
 </main>
-
-*** Add File: angular-front/src/app/credits/credits.css
