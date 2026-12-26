@@ -1,221 +1,177 @@
-# E-Bank — microservices et demandes de crédit
+# E-Bank Microservices
 
-Application de démonstration bancaire basée sur Spring Boot et Angular. Le projet ajoute au parcours comptes et chatbot une demande de crédit complète : dépôt authentifié depuis Angular ou Telegram, décision du conseiller, publication d’événements Kafka et notification du client.
+Application bancaire de démonstration construite autour de microservices Spring Boot. Elle expose les services clients et comptes bancaires via une API REST et une Gateway, utilise Eureka pour la découverte des services, et propose un chatbot Spring AI connecté aux services bancaires par MCP. Une interface Angular permet de consulter les comptes et d’interroger le chatbot.
 
-## Modules
+## Architecture du projet
 
-| Module | Fonction | Port |
+| Module | Rôle | Port |
 |---|---|---:|
-| [`discovery-service`](discovery-service) | Registre Eureka | 8761 |
-| `gateway-service` | Entrée HTTP et routage Eureka | 9999 |
-| `customer-service` | API clients et outils MCP | 8056 |
-| `ebank-service` | API comptes et outils MCP | 8057 |
-| `ebank-bot` | Chatbot Groq, MCP et parcours Telegram | 8058 |
-| `credit-service` | Demandes de crédit, liaison Telegram et décisions | 8059 |
-| `notification-service` | Consommation Kafka et notifications client idempotentes | 8060 |
-| `angular-front` | Espace client et conseiller Angular | 4200 |
-| `docker-compose.yml` | Kafka et Keycloak pour le développement local | 9092, 8180 |
+| `discovery-service` | Registre Eureka pour l’enregistrement et la découverte des services | `8761` |
+| `gateway-service` | Point d’entrée HTTP et routage vers les services découverts | `9999` |
+| `customer-service` | API clients, données H2 et outils MCP de consultation/enregistrement des clients | `8056` |
+| `ebank-service` | API des comptes bancaires, données H2 et outils MCP liés aux comptes | `8057` |
+| `ebank-bot` | API du chatbot Spring AI, intégration Groq et client MCP | `8058` |
+| `angular-front` | Interface web Angular pour les comptes bancaires et le chatbot | `4200` |
 
-## Fonctionnalités déjà présentes
+Les captures Eureka jointes montrent les quatre services applicatifs (`CUSTOMER-SERVICE`, `EBANK-BOT`, `EBANK-SERVICE` et `GATEWAY-SERVICE`) avec le statut **UP**. Le serveur Eureka est accessible séparément sur le port `8761`.
 
-- Consultation des clients et des comptes par les API REST, via la Gateway ou par les outils MCP du chatbot.
-- Chatbot Groq en réponse complète (`/chat`) ou en flux (`/chatStream`), avec mémoire de conversation.
-- Création d’un compte via l’assistant et consultation des comptes depuis Angular.
-- Tests visuels historiques conservés : [tableau des comptes](docs/screenshots/angular-accounts-table.png), [ajout via chatbot](docs/screenshots/angular-account-created.png), [comptes d’un client](docs/screenshots/angular-customer-accounts.png) et [état Eureka](docs/screenshots/eureka-dashboard.png).
+## Technologies utilisées
 
-## Architecture
+### Backend
 
-```mermaid
-flowchart LR
-  Client[Client Angular] -->|OIDC / OAuth2| Keycloak[Keycloak]
-  Advisor[Conseiller Angular] -->|OIDC / OAuth2| Keycloak
-  Client --> Gateway[Gateway :9999]
-  Advisor --> Gateway
-  Gateway --> Customer[customer-service :8056]
-  Gateway --> Bank[ebank-service :8057]
-  Gateway --> Credit[credit-service :8059]
-  Gateway --> Notification[notification-service :8060]
-  Telegram[Bot Telegram :8058] -->|MCP streamable HTTP + jeton partagé| Credit
-  Telegram -->|MCP| Customer
-  Telegram -->|MCP| Bank
-  Credit --> CreditDB[(H2 crédit)]
-  Credit -->|événements CREATED / DECIDED| Kafka[(Kafka)]
-  Kafka --> Notification
-  Notification --> NotificationDB[(H2 notifications)]
-```
+- Java 21
+- Spring Boot 4.1.1
+- Spring Cloud 2025.1.3 : Eureka Client, Gateway et LoadBalancer
+- Spring AI 2.0.x : 2.0.2 dans `ebank-bot`, 2.0.3 dans les services clients et comptes
+- Model Context Protocol (MCP) via HTTP streamable
+- Groq via l’API compatible OpenAI (`openai/gpt-oss-120b` par défaut)
+- H2 pour les bases en mémoire des services clients et comptes
+- Springdoc OpenAPI / Swagger UI
 
-Les API REST des comptes, des clients, du chatbot, du crédit et des notifications vérifient les jetons OAuth2 et les rôles `CLIENT` / `ADVISOR` côté serveur. Un client ne reçoit que ses propres demandes et notifications. Les appels MCP internes du bot utilisent `X-MCP-Token`; les appels Feign du service comptes propagent le jeton client ou ce jeton interne. Le bot associe un identifiant Telegram à un compte E-Bank avec un code temporaire à usage unique. Il ne transmet une demande au service de crédit qu’après un récapitulatif et une confirmation explicite. Kafka utilise la référence de la demande comme clé. Les événements sont publiés après validation de la transaction de base de données. Le service notifications ignore un événement déjà traité grâce à son identifiant unique.
+### Frontend
+[discovery-service](discovery-service)
 
-## Prérequis
+- Angular 21
+- TypeScript et RxJS
+- Bootstrap 5 et Bootstrap Icons
+- `ngx-markdown` pour l’affichage des réponses Markdown du chatbot
+
+## Installation et lancement
+
+### Prérequis
 
 - JDK 21
 - Node.js et npm
-- Docker Desktop démarré
-- Une clé Groq pour les échanges avec le chatbot
-- Un bot Telegram et son jeton si le canal Telegram doit être testé
+- Une clé API Groq valide pour utiliser le chatbot
 
-## Démarrage sous Windows PowerShell
+Le projet contient `mvnw.cmd` à la racine. Les commandes ci-dessous sont prévues pour PowerShell sous Windows. Lance chaque service backend dans un terminal séparé, dans l’ordre indiqué, afin que les dépendances et l’enregistrement Eureka soient disponibles.
 
-Ouvre un terminal PowerShell par service Java. Depuis la racine du dépôt, démarre d’abord Kafka et Keycloak :
+### Backend
 
-```powershell
-docker compose up -d
-docker compose ps
-```
-
-Keycloak importe automatiquement le realm `ebank` depuis `infra/keycloak/import/ebank-realm.json`.
-
-### Comptes de démonstration locaux
-
-| Rôle | Identifiant | Mot de passe |
-|---|---|---|
-| Client 1 | `client1` | `Client123!` |
-| Client 2 | `client2` | `Client123!` |
-| Conseiller | `advisor1` | `Advisor123!` |
-
-Pour la console Keycloak locale, le compte administrateur initial est `admin` / `admin`.
-
-Ces comptes sont uniquement destinés à la démonstration locale.
-
-### Services backend
-
-Lance chaque commande dans un terminal séparé, à la racine du dépôt, et laisse les terminaux ouverts.
+Depuis la racine du dépôt, lance successivement :
 
 ```powershell
-$repo = Join-Path $env:USERPROFILE ".m2\repository"
-.\mvnw.cmd "-Dmaven.repo.local=$repo" -f discovery-service\pom.xml spring-boot:run
+.\mvnw.cmd -f discovery-service\pom.xml spring-boot:run
 ```
 
 ```powershell
-$repo = Join-Path $env:USERPROFILE ".m2\repository"
-.\mvnw.cmd "-Dmaven.repo.local=$repo" -f customer-service\pom.xml spring-boot:run
+.\mvnw.cmd -f customer-service\pom.xml spring-boot:run
 ```
 
 ```powershell
-$repo = Join-Path $env:USERPROFILE ".m2\repository"
-.\mvnw.cmd "-Dmaven.repo.local=$repo" -f ebank-service\pom.xml spring-boot:run
+.\mvnw.cmd -f ebank-service\pom.xml spring-boot:run
 ```
 
 ```powershell
-$repo = Join-Path $env:USERPROFILE ".m2\repository"
-$env:CREDIT_MCP_SHARED_SECRET = "dev-credit-mcp-secret"
-.\mvnw.cmd "-Dmaven.repo.local=$repo" -f credit-service\pom.xml spring-boot:run
+.\mvnw.cmd -f gateway-service\pom.xml spring-boot:run
 ```
 
-```powershell
-$repo = Join-Path $env:USERPROFILE ".m2\repository"
-.\mvnw.cmd "-Dmaven.repo.local=$repo" -f notification-service\pom.xml spring-boot:run
-```
+Avant de démarrer `ebank-bot`, définis la variable d’environnement `GROQ_API_KEY` avec ta clé Groq. Par exemple, dans le terminal PowerShell qui servira à lancer le bot :
 
 ```powershell
-$repo = Join-Path $env:USERPROFILE ".m2\repository"
-.\mvnw.cmd "-Dmaven.repo.local=$repo" -f gateway-service\pom.xml spring-boot:run
-```
-
-Dans le terminal du bot, la valeur `CREDIT_MCP_SHARED_SECRET` doit être la même que pour `credit-service` :
-
-```powershell
-$env:CREDIT_MCP_SHARED_SECRET = "dev-credit-mcp-secret"
 $env:GROQ_API_KEY = "<ta-cle-groq>"
-# Facultatif : requis seulement pour enregistrer le bot Telegram réel
-$env:TELEGRAM_TOKEN = "<ton-token-telegram>"
-$repo = Join-Path $env:USERPROFILE ".m2\repository"
-.\mvnw.cmd "-Dmaven.repo.local=$repo" -f ebank-bot\pom.xml spring-boot:run
+.\mvnw.cmd -f ebank-bot\pom.xml spring-boot:run
 ```
 
-Ne remplace pas les exemples de secrets dans les fichiers suivis par Git. Le service de crédit et le bot partagent seulement le secret MCP local configuré ci-dessus.
+Ne remplace pas le placeholder par ta clé dans ce README ou dans un fichier suivi par Git. `TELEGRAM_TOKEN` est facultatif pour l’API web ; il est requis uniquement pour enregistrer le bot Telegram. Le modèle peut être remplacé avec la variable optionnelle `GROQ_MODEL`.
 
-### Interface Angular
+### Frontend
 
-Dans un terminal séparé :
+Dans un nouveau terminal :
 
 ```powershell
-Set-Location .\angular-front
-npm.cmd ci
-npm.cmd start
+cd angular-front
+npm install
+npm start
 ```
 
-Ouvre [http://localhost:4200](http://localhost:4200). L’interface redirige vers Keycloak. Le tableau Eureka est disponible sur [http://localhost:8761](http://localhost:8761), la console d’administration Keycloak sur [http://localhost:8180/admin/master/console](http://localhost:8180/admin/master/console) et Swagger crédit sur [http://localhost:8059/swagger-ui.html](http://localhost:8059/swagger-ui.html).
+Ouvre ensuite [http://localhost:4200](http://localhost:4200). Le script `npm start` lance `ng serve`.
 
-Pour arrêter les services locaux, utilise `Ctrl+C` dans chaque terminal Java puis :
+## 🧪 Guide de test et validation
 
-```powershell
-docker compose down
-```
+Les résultats ci-dessous sont ceux visibles dans le document de captures fourni, daté de décembre 2026. Ils décrivent le jeu de données de démonstration utilisé pendant ces essais ; les UUID et dates de création changent selon les exécutions.
 
-Cette commande conserve le volume Kafka. Pour supprimer les données Kafka de démonstration, il faut ensuite supprimer explicitement le volume `ebank-ms-app_kafka-data`.
+### Test 1 — Eureka
 
-## Parcours de démonstration
+Ouvre le tableau de bord à [http://localhost:8761](http://localhost:8761). La capture montre les services suivants enregistrés avec le statut **UP** :
 
-1. Connecte-toi avec `client1`, ouvre **Mes crédits** et dépose une demande depuis Angular.
-2. Dans la même page, génère un code de liaison Telegram. Envoie `/link CODE` au bot Telegram.
-3. Envoie `/credit`, puis saisis le montant et la durée. Vérifie le récapitulatif et réponds `CONFIRMER`. La demande Telegram apparaît dans le même historique avec une référence distincte.
-4. Refais `/credit`, saisis les valeurs, puis envoie `/cancel` avant la confirmation. L’historique ne doit pas contenir cette demande.
-5. Connecte-toi comme `advisor1`, ouvre **Conseiller**, filtre par dates, puis accepte ou refuse une demande Telegram. Pour un refus, un motif est obligatoire.
-6. Reconnecte-toi comme `client1`. Vérifie le statut et la notification créée après le traitement Kafka.
-7. Connecte-toi comme `client2`. Vérifie que les demandes de `client1` ne figurent pas dans son espace.
-8. Essaie d’ouvrir `/advisor` avec `client1`, puis d’appeler une route de décision avec son jeton : l’interface doit refuser l’accès et l’API doit répondre `403`.
-9. Pour tester la reprise Kafka, arrête `notification-service`, décide une demande, puis redémarre le consommateur. La notification doit être créée à partir de l’événement conservé dans Kafka. Republier le même événement avec le même `eventId` ne doit pas créer une deuxième notification.
+| Service enregistré | Statut observé | Instance / port |
+|---|---|---:|
+| `CUSTOMER-SERVICE` | UP (1 instance) | `8056` |
+| `EBANK-BOT` | UP (1 instance) | `8058` |
+| `EBANK-SERVICE` | UP (1 instance) | `8057` |
+| `GATEWAY-SERVICE` | UP (1 instance) | `9999` |
 
-Le scénario Telegram est aussi l’extension choisie du sujet : suivi d’une demande Telegram via les outils MCP.
+`discovery-service` héberge Eureka sur le port `8761` ; il est le registre et n’apparaît pas comme instance cliente dans le tableau de la capture.
 
-## Tests et vérifications
+![Tableau de bord Eureka avec les services applicatifs UP](docs/screenshots/eureka-dashboard.png)
 
-À la racine du dépôt, exécute les tests Java module par module :
+*Capture du tableau de bord Eureka fournie avec les résultats de test.*
 
-```powershell
-$repo = Join-Path $env:USERPROFILE ".m2\repository"
-.\mvnw.cmd "-Dmaven.repo.local=$repo" -f discovery-service\pom.xml test
-.\mvnw.cmd "-Dmaven.repo.local=$repo" -f customer-service\pom.xml test
-.\mvnw.cmd "-Dmaven.repo.local=$repo" -f ebank-service\pom.xml test
-.\mvnw.cmd "-Dmaven.repo.local=$repo" -f credit-service\pom.xml test
-.\mvnw.cmd "-Dmaven.repo.local=$repo" -f notification-service\pom.xml test
-.\mvnw.cmd "-Dmaven.repo.local=$repo" -f gateway-service\pom.xml test
-.\mvnw.cmd "-Dmaven.repo.local=$repo" -f ebank-bot\pom.xml test
-```
+### Test 2 — API du chatbot avec Swagger
 
-Pour vérifier Angular :
+Ouvre Swagger UI à [http://localhost:8058/swagger-ui.html](http://localhost:8058/swagger-ui.html), puis utilise `GET /chat`. Renseigne `conversationId=default` pour conserver le même fil de conversation.
 
-```powershell
-Set-Location .\angular-front
-npm.cmd ci
-npm.cmd run build
-npm.cmd test -- --watch=false
-```
-
-Le build Angular peut afficher un avertissement de budget de bundle initial, car le budget existant est de 500 kB. Ce n’est pas une erreur de compilation.
-
-## Captures pour le rapport
-
-Les anciennes captures du parcours comptes et chatbot sont conservées dans `docs/screenshots/`. Pour la partie complémentaire, réalise les captures après avoir lancé l’environnement et enregistre-les dans ce dossier :
-
-| Capture conseillée | Ce qu’elle doit montrer |
+| Requête testée (`query`) | Résultat observé dans Swagger |
 |---|---|
-| `keycloak-login.png` | Page de connexion et compte de démonstration |
-| `credit-angular-pending.png` | Formulaire et demande Angular en attente avec sa référence |
-| `telegram-link-code.png` | Code temporaire affiché dans l’espace client |
-| `telegram-credit-confirmed.png` | Récapitulatif Telegram puis confirmation et référence créée |
-| `telegram-credit-cancelled.png` | Conversation annulée et historique sans demande supplémentaire |
-| `advisor-dashboard-filter.png` | Compteurs, délai moyen et période sélectionnée |
-| `advisor-telegram-decision.png` | Demande Telegram traitée par le conseiller |
-| `client-credit-notification.png` | Statut final et notification visible par le client |
-| `client-role-denied.png` | Client refusé sur la page conseiller |
-| `kafka-notification-replay.png` | Notification après redémarrage du consommateur et absence de doublon |
+| `Combien de clients existe-t-il ?` | HTTP `200` — « Il y a **3 clients** enregistrés dans le système. » |
+| `Donne-moi la liste des clients.` | HTTP `200` — tableau Markdown avec 3 clients et les colonnes `ID`, `Nom` et `Adresse e-mail`. Les valeurs personnelles du jeu de test ne sont pas reproduites ici. |
+| `Quels comptes appartiennent au client numéro 1 ?` | HTTP `200` — le bot identifie le client 1 et présente les 5 comptes associés visibles lors de cet essai, avec leur ID, type, solde et date de création. |
+| `Liste des comptes bancaires` | HTTP `200` — le bot retourne la liste des comptes présents, avec leur type, solde, identifiant client et date de création. |
 
-Ne capture pas de jeton OAuth2 ou de secret Groq/Telegram dans le navigateur ou le terminal.
+Résultat de la requête de comptage des clients dans Swagger :
 
-## Endpoints utiles
+![Réponse Swagger indiquant trois clients enregistrés](docs/screenshots/swagger-client-count.png)
+
+Résultat de la consultation des comptes du client 1 :
+
+![Réponse Swagger listant les comptes du client 1](docs/screenshots/swagger-customer-accounts.png)
+
+Les services exposent aussi leurs endpoints OpenAPI : clients sur `http://localhost:8056/swagger-ui.html`, comptes sur `http://localhost:8057/swagger-ui.html` et chatbot sur `http://localhost:8058/swagger-ui.html`.
+
+### Test 3 — Interface Angular
+
+#### Scénario A — Ajout d’un compte par le chatbot
+
+Dans l’onglet **Bot**, saisir le prompt suivant :
+
+```text
+je veux ajouter un compte bancaire avec balance=3400 de type CURRENT-ACCOUNT et customerid=1
+```
+
+La réponse affichée est une liste à puces contenant l’identifiant généré, le type `CURRENT-ACCOUNT`, le solde `3400.0`, la date de création et l’identifiant client `1`. Le compte est ensuite visible dans la liste des comptes.
+
+![Ajout d’un compte bancaire depuis l’interface Angular](docs/screenshots/angular-account-created.png)
+
+#### Scénario B — Consultation des comptes du client 1
+
+Dans l’onglet **Bot**, saisir :
+
+```text
+je veux liste des comptes bancaires du client 1
+```
+
+La réponse affichée présente les comptes associés au client 1 en liste à puces, avec leur ID, type, solde, date de création et ID du client. Dans la capture fournie, 7 comptes sont affichés, dont les comptes ajoutés pendant les essais précédents.
+
+![Réponse du chatbot Angular avec les comptes du client 1](docs/screenshots/angular-customer-accounts.png)
+
+#### Scénario C — Consultation du tableau brut des comptes
+
+Dans l’onglet **Accounts**, l’interface affiche les comptes reçus de l’API sous forme de tableau. Les colonnes visibles sont `ID`, `Balance`, `Date`, `Type` et `CustomerId`. La capture montre les comptes de test initiaux ainsi que les deux comptes créés pendant les scénarios du chatbot.
+
+![Tableau Angular des comptes bancaires](docs/screenshots/angular-accounts-table.png)
+
+## Endpoints API principaux
 
 | Usage | URL |
 |---|---|
-| Eureka | `http://localhost:8761` |
-| Gateway | `http://localhost:9999` |
-| Comptes via Gateway | `http://localhost:9999/EBANK-SERVICE/accounts` |
-| Clients via Gateway | `http://localhost:9999/CUSTOMER-SERVICE/customers` |
-| Demandes client via Gateway | `http://localhost:9999/CREDIT-SERVICE/credit-requests/mine` |
-| Tableau conseiller | `http://localhost:9999/CREDIT-SERVICE/credit-requests/advisor/dashboard` |
-| Notifications client | `http://localhost:9999/NOTIFICATION-SERVICE/notifications/mine` |
-| Swagger crédit | `http://localhost:8059/swagger-ui.html` |
-| MCP crédit | `http://localhost:8059/mcp` |
-| Bot HTTP | `http://localhost:8058/chat?query=Bonjour&conversationId=demo` |
-| Interface Angular | `http://localhost:4200` |
+| Tableau de bord Eureka | [http://localhost:8761](http://localhost:8761) |
+| Gateway | [http://localhost:9999](http://localhost:9999) |
+| Liste des clients via la Gateway | [http://localhost:9999/CUSTOMER-SERVICE/customers](http://localhost:9999/CUSTOMER-SERVICE/customers) |
+| Liste des comptes via la Gateway | [http://localhost:9999/EBANK-SERVICE/accounts](http://localhost:9999/EBANK-SERVICE/accounts) |
+| Chatbot — réponse complète | `GET http://localhost:8058/chat?query=<question>&conversationId=default` |
+| Chatbot — réponse en flux | `GET http://localhost:8058/chatStream?query=<question>&conversationId=default` |
+| Swagger UI du chatbot | [http://localhost:8058/swagger-ui.html](http://localhost:8058/swagger-ui.html) |
+| Interface Angular | [http://localhost:4200](http://localhost:4200) |
+
+Les serveurs MCP des services clients et comptes sont configurés respectivement sur `http://localhost:8056/mcp` et `http://localhost:8057/mcp` pour l’usage interne du chatbot.
