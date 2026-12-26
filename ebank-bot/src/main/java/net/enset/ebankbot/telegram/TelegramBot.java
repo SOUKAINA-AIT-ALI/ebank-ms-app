@@ -60,7 +60,7 @@ public class TelegramBot extends TelegramLongPollingBot {
             logger.info("Message Telegram reçu (chat {})", chatId);
 
             if (messageText != null && (messageText.equals("/start") || messageText.equals("/help"))) {
-                sendTextMessage(chatId, "Bonjour ! Posez une question sur les comptes, ou utilisez /link CODE pour lier votre compte et /credit pour une demande de crédit.");
+                sendTextMessage(chatId, "Bonjour ! Posez une question sur les comptes, utilisez /link CODE pour lier votre compte, /credit pour une demande de crédit et /credits pour consulter vos demandes.");
                 return;
             }
 

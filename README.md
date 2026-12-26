@@ -175,3 +175,65 @@ Dans l’onglet **Accounts**, l’interface affiche les comptes reçus de l’AP
 | Interface Angular | [http://localhost:4200](http://localhost:4200) |
 
 Les serveurs MCP des services clients et comptes sont configurés respectivement sur `http://localhost:8056/mcp` et `http://localhost:8057/mcp` pour l’usage interne du chatbot.
+
+## Parcours de crédit, Telegram et notifications
+
+Le complément du projet ajoute le dépôt de demandes de crédit par Angular et Telegram, l’espace de décision conseiller et les notifications Kafka.
+
+### Comptes de démonstration
+
+| Rôle | Identifiant | Mot de passe |
+|---|---|---|
+| Client | `client1` | `Client123!` |
+| Second client | `client2` | `Client123!` |
+| Conseiller | `advisor1` | `Advisor123!` |
+
+### Lancer les services du complément
+
+Docker Desktop doit être démarré. Depuis la racine du dépôt, lance Kafka et Keycloak une seule fois :
+
+```powershell
+docker compose up -d
+docker compose ps
+```
+
+Garde Eureka, la Gateway, les services clients et comptes déjà lancés. Dans un terminal séparé pour chaque service, lance :
+
+```powershell
+.\mvnw.cmd -f credit-service\pom.xml spring-boot:run
+```
+
+```powershell
+.\mvnw.cmd -f notification-service\pom.xml spring-boot:run
+```
+
+Pour le bot, définis les variables dans le terminal qui le démarre. Ne place pas les clés dans un fichier suivi par Git :
+
+```powershell
+$env:GROQ_API_KEY = "<ta-cle-groq>"
+$env:TELEGRAM_TOKEN = "<ton-token-botfather>"
+.\mvnw.cmd -f ebank-bot\pom.xml spring-boot:run
+```
+
+Le jeton Telegram est nécessaire pour recevoir les messages Telegram. Il n’est pas nécessaire pour tester l’API web du chatbot.
+
+### Scénarios de validation
+
+1. Connecte-toi comme `client1` et dépose une demande Angular, par exemple `12000 DH` sur `24` mois. La demande reçoit une référence et le statut **En attente**.
+2. Dans **Mes crédits**, génère un code temporaire. Dans Telegram, envoie `/link CODE`, puis `/credit`, le montant, la durée et `CONFIRMER`. La demande Telegram apparaît dans le même historique client.
+3. Envoie `/credits` au bot pour consulter les demandes du compte Telegram lié et leurs statuts. Un chat non associé ne peut pas consulter les demandes d’un client.
+4. Connecte-toi comme `advisor1`, ouvre **Conseiller**, vérifie les compteurs et le filtre de dates, puis accepte une demande. Pour tester le refus, saisis un motif avant de cliquer sur **Refuser**.
+5. Reconnecte-toi comme `client1`, actualise **Mes crédits** et vérifie le statut final et la notification issue de Kafka.
+6. En Telegram, commence une autre demande avec `/credit`, puis envoie `/cancel` avant `CONFIRMER`. Aucune nouvelle demande ne doit apparaître.
+7. Connecte-toi comme `client2` et vérifie qu’il ne voit que ses demandes. Le rôle `CLIENT` ne peut pas ouvrir l’espace conseiller ni appeler ses routes de décision.
+8. Pour vérifier la reprise des notifications, arrête `notification-service`, traite une demande, redémarre le consommateur et vérifie la notification côté client. Le traitement d’un même `eventId` ne doit pas créer de doublon.
+
+### Captures d’écran récentes
+
+Les anciennes captures du parcours comptes et chatbot sont conservées plus haut dans `docs/screenshots/`. Les captures de la validation crédit comprennent :
+
+- [Eureka avec les services enregistrés](docs/screenshots/eureka-final.png)
+- [Demandes en attente dans l’espace conseiller](docs/screenshots/advisor-requests-pending.png)
+- [Demande Telegram acceptée et notification côté client](docs/screenshots/client-credit-approved-notification.png)
+
+Avant de partager une capture, masque les codes Telegram encore valides et toute donnée personnelle inutile.

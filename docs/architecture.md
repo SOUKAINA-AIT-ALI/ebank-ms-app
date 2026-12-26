@@ -48,3 +48,5 @@ flowchart TD
 
 The authenticated client requests a six-digit, ten-minute, single-use code from `credit-service`. In Telegram, the client sends `/link CODE`; the bot forwards the code and Telegram chat ID through MCP. Future credit submissions are resolved from that stored chat-to-subject link. An unfinished conversation is held in bot memory and does not create a request; the MCP submission tool is called only after the user confirms the recap.
 
+The `/credits` command uses MCP to list requests for the Keycloak subject bound to the Telegram chat. It never accepts a client subject from the caller, and an unlinked chat is denied.
+
