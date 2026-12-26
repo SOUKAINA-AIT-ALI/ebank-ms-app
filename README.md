@@ -1,6 +1,6 @@
 # E-Bank Microservices
 
-Application bancaire de démonstration construite autour de microservices Spring Boot. Elle expose les services clients et comptes bancaires via une API REST et une Gateway, utilise Eureka pour la découverte des services, et propose un chatbot Spring AI connecté aux services bancaires par MCP. Une interface Angular permet de consulter les comptes et d’interroger le chatbot.
+Application bancaire de démonstration construite autour de microservices Spring Boot. Elle propose la consultation des clients et des comptes, un assistant Spring AI connecté aux services par MCP, ainsi qu’un parcours de demande de crédit depuis Angular ou Telegram. Keycloak protège les parcours web, Kafka transporte les événements de crédit et le service de notification les rend visibles au client.
 
 ## Architecture du projet
 
@@ -10,10 +10,43 @@ Application bancaire de démonstration construite autour de microservices Spring
 | `gateway-service` | Point d’entrée HTTP et routage vers les services découverts | `9999` |
 | `customer-service` | API clients, données H2 et outils MCP de consultation/enregistrement des clients | `8056` |
 | `ebank-service` | API des comptes bancaires, données H2 et outils MCP liés aux comptes | `8057` |
-| `ebank-bot` | API du chatbot Spring AI, intégration Groq et client MCP | `8058` |
+| `ebank-bot` | API du chatbot Spring AI, intégration Groq, client MCP et bot Telegram | `8058` |
+| `credit-service` | Demandes de crédit, décisions du conseiller, liaison Telegram et serveur MCP | `8059` |
+| `notification-service` | Consommateur Kafka et API de notifications client | `8060` |
 | `angular-front` | Interface web Angular pour les comptes bancaires et le chatbot | `4200` |
+| `Kafka` | Broker local pour les événements de crédit, topic `credit-events` | `9092` |
+| `Keycloak` | Fournisseur OIDC, realm `ebank`, rôles `CLIENT` et `ADVISOR` | `8180` |
 
-Les captures Eureka jointes montrent les quatre services applicatifs (`CUSTOMER-SERVICE`, `EBANK-BOT`, `EBANK-SERVICE` et `GATEWAY-SERVICE`) avec le statut **UP**. Le serveur Eureka est accessible séparément sur le port `8761`.
+Eureka enregistre les six microservices applicatifs. Le schéma ci-dessous distingue les deux façons de déposer un crédit : le client connecté dans Angular et le client lié dans Telegram. Pour le détail du cycle de vie et de la sécurité, voir [docs/architecture.md](docs/architecture.md).
+
+```mermaid
+flowchart LR
+    Client[Client] --> Angular[Interface Angular]
+    Advisor[Conseiller] --> Angular
+    Angular <-->|Connexion OIDC et rôles CLIENT / ADVISOR| Keycloak[Keycloak :8180<br/>realm ebank]
+    Angular -->|Parcours 1 : demande, liaison et décision<br/>JWT Bearer| Gateway[Gateway :9999]
+    Gateway --> Credit[credit-service :8059]
+    Gateway --> Accounts[ebank-service :8057]
+    Gateway --> Customers[customer-service :8056]
+    Gateway --> Notifications[notification-service :8060]
+    Gateway -.-> Eureka[Eureka :8761]
+    Credit -.-> Eureka
+    Accounts -.-> Eureka
+    Customers -.-> Eureka
+    Notifications -.-> Eureka
+
+    TelegramClient[Client Telegram] --> TelegramBot[ebank-bot :8058]
+    TelegramBot -.-> Eureka
+    TelegramBot -->|Parcours 2 : /link, /credit, /credits<br/>MCP HTTP + jeton de service| Credit
+    TelegramBot -->|Questions clients et comptes<br/>MCP HTTP| Customers
+    TelegramBot -->|Questions comptes<br/>MCP HTTP| Accounts
+
+    Credit --> CreditDB[(H2 crédits)]
+    Credit -->|Événements CREATED / DECIDED| Kafka[(Kafka :9092<br/>credit-events)]
+    Kafka -->|Groupe notification-service| Notifications
+    Notifications --> NotificationDB[(H2 notifications)]
+    Angular -->|Lit les notifications avec le JWT| Gateway
+```
 
 ## Technologies utilisées
 
@@ -25,11 +58,13 @@ Les captures Eureka jointes montrent les quatre services applicatifs (`CUSTOMER-
 - Spring AI 2.0.x : 2.0.2 dans `ebank-bot`, 2.0.3 dans les services clients et comptes
 - Model Context Protocol (MCP) via HTTP streamable
 - Groq via l’API compatible OpenAI (`openai/gpt-oss-120b` par défaut)
-- H2 pour les bases en mémoire des services clients et comptes
+- Keycloak / OAuth 2.0 OIDC pour l’authentification Angular et les rôles client/conseiller
+- Apache Kafka pour les événements de demande et de décision de crédit
+- Telegram Bot API pour le parcours de crédit conversationnel
+- H2 en mémoire pour les services clients et comptes, et H2 en fichiers locaux pour crédits et notifications
 - Springdoc OpenAPI / Swagger UI
 
 ### Frontend
-[discovery-service](discovery-service)
 
 - Angular 21
 - TypeScript et RxJS
@@ -42,13 +77,32 @@ Les captures Eureka jointes montrent les quatre services applicatifs (`CUSTOMER-
 
 - JDK 21
 - Node.js et npm
+- Docker Desktop avec Docker Compose
 - Une clé API Groq valide pour utiliser le chatbot
 
-Le projet contient `mvnw.cmd` à la racine. Les commandes ci-dessous sont prévues pour PowerShell sous Windows. Lance chaque service backend dans un terminal séparé, dans l’ordre indiqué, afin que les dépendances et l’enregistrement Eureka soient disponibles.
+Le projet contient `mvnw.cmd` à la racine. Les commandes ci-dessous sont prévues pour PowerShell sous Windows. Lance chaque service backend dans un terminal séparé. Kafka et Keycloak sont lancés par Docker Compose ; les services Spring Boot tournent ensuite localement.
+
+### Infrastructure locale : Kafka et Keycloak
+
+Depuis la racine du dépôt, démarre les deux conteneurs :
+
+```powershell
+docker compose up -d
+docker compose ps
+```
+
+Kafka est configuré en broker KRaft local, accessible sur `localhost:9092`, avec un volume Docker pour ses données. Attends que Kafka soit marqué `healthy` dans `docker compose ps`, puis crée le topic de crédit avec trois partitions et un facteur de réplication égal à 1 (configuration locale à un seul broker) :
+
+```powershell
+docker exec ebank-kafka /opt/kafka/bin/kafka-topics.sh --bootstrap-server localhost:9092 --create --if-not-exists --topic credit-events --partitions 3 --replication-factor 1
+docker exec ebank-kafka /opt/kafka/bin/kafka-topics.sh --bootstrap-server localhost:9092 --describe --topic credit-events
+```
+
+`credit-service` publie les événements sur `credit-events`. `notification-service` les lit dans le groupe `notification-service`, avec `earliest` comme position initiale. Keycloak importe le realm `ebank` au démarrage et écoute sur [http://localhost:8180](http://localhost:8180).
 
 ### Backend
 
-Depuis la racine du dépôt, lance successivement :
+Depuis la racine du dépôt, démarre Eureka dans son terminal :
 
 ```powershell
 .\mvnw.cmd -f discovery-service\pom.xml spring-boot:run
@@ -63,17 +117,28 @@ Depuis la racine du dépôt, lance successivement :
 ```
 
 ```powershell
+.\mvnw.cmd -f credit-service\pom.xml spring-boot:run
+```
+
+```powershell
+.\mvnw.cmd -f notification-service\pom.xml spring-boot:run
+```
+
+Quand Eureka et les API sont en cours de démarrage, lance la Gateway dans un autre terminal :
+
+```powershell
 .\mvnw.cmd -f gateway-service\pom.xml spring-boot:run
 ```
 
-Avant de démarrer `ebank-bot`, définis la variable d’environnement `GROQ_API_KEY` avec ta clé Groq. Par exemple, dans le terminal PowerShell qui servira à lancer le bot :
+Avant de démarrer `ebank-bot`, définis les variables dans son terminal. `GROQ_API_KEY` active les réponses IA et `TELEGRAM_TOKEN` active le bot Telegram :
 
 ```powershell
 $env:GROQ_API_KEY = "<ta-cle-groq>"
+$env:TELEGRAM_TOKEN = "<ton-token-botfather>"
 .\mvnw.cmd -f ebank-bot\pom.xml spring-boot:run
 ```
 
-Ne remplace pas le placeholder par ta clé dans ce README ou dans un fichier suivi par Git. `TELEGRAM_TOKEN` est facultatif pour l’API web ; il est requis uniquement pour enregistrer le bot Telegram. Le modèle peut être remplacé avec la variable optionnelle `GROQ_MODEL`.
+Remplace les valeurs entre chevrons uniquement dans ton terminal. Ne publie pas les vraies clés dans le README ou dans un fichier suivi par Git. Le token Telegram est facultatif si tu testes seulement l’API web du chatbot. Le modèle peut être remplacé avec la variable optionnelle `GROQ_MODEL`.
 
 ### Frontend
 
@@ -129,7 +194,7 @@ Résultat de la consultation des comptes du client 1 :
 
 ![Réponse Swagger listant les comptes du client 1](docs/screenshots/swagger-customer-accounts.png)
 
-Les services exposent aussi leurs endpoints OpenAPI : clients sur `http://localhost:8056/swagger-ui.html`, comptes sur `http://localhost:8057/swagger-ui.html` et chatbot sur `http://localhost:8058/swagger-ui.html`.
+Les services exposent aussi leurs endpoints OpenAPI : clients sur `http://localhost:8056/swagger-ui.html`, comptes sur `http://localhost:8057/swagger-ui.html`, chatbot sur `http://localhost:8058/swagger-ui.html` et crédits sur `http://localhost:8059/swagger-ui.html`.
 
 ### Test 3 — Interfaces Angular (nouveau design)
 
@@ -162,6 +227,25 @@ Connecte-toi avec `advisor1`. Le tableau de bord résume les demandes en attente
 Après traitement de deux demandes par acceptation et deux par refus, le client voit les notifications correspondantes dans **Mes crédits**.
 
 ![Espace conseiller après les décisions de démonstration](docs/screenshots/credit-demo-advisor-final.png)
+
+### Test 4 — Parcours Telegram et notification Kafka
+
+Ce scénario vérifie le dépôt par Telegram, puis le partage du résultat avec l’espace client :
+
+1. Connecte-toi avec `client1`, ouvre **Mes crédits** et génère un code temporaire.
+2. Dans le bot Telegram, envoie `/start`, puis `/link CODE`. Le bot confirme que le compte est associé. Le code est à usage unique et expire après dix minutes.
+3. Envoie `/credit`, puis réponds avec un montant en DH et une durée entre 1 et 360 mois. Confirme le récapitulatif avec `CONFIRMER`. Pour abandonner avant l’enregistrement, envoie `ANNULER`.
+4. Envoie `/credits` pour retrouver les demandes du compte Telegram lié. La demande déposée porte le canal **Telegram** et le statut initial **En attente**.
+5. Dans Angular, traite la demande comme `advisor1`. Après la décision, actualise **Mes crédits** : le statut et la notification consommée depuis Kafka doivent apparaître.
+
+La capture ci-dessous montre la liaison du compte ; le code temporaire a été remplacé par `CODE` pour ne pas publier un secret de liaison :
+
+![Bot Telegram : démarrage et liaison du compte avec un code masqué](docs/screenshots/telegram-link-success.png)
+
+La capture du conseiller montre les compteurs, les demandes encore en attente et une demande Telegram déjà acceptée. La capture client montre ensuite cette demande dans son historique et les notifications reçues :
+
+![Historique client après décisions, avec une demande du canal Telegram et ses notifications](docs/screenshots/credit-demo-client-history-notifications.png)
+
 ## Endpoints API principaux
 
 | Usage | URL |
@@ -173,9 +257,10 @@ Après traitement de deux demandes par acceptation et deux par refus, le client 
 | Chatbot — réponse complète | `GET http://localhost:8058/chat?query=<question>&conversationId=default` |
 | Chatbot — réponse en flux | `GET http://localhost:8058/chatStream?query=<question>&conversationId=default` |
 | Swagger UI du chatbot | [http://localhost:8058/swagger-ui.html](http://localhost:8058/swagger-ui.html) |
+| Swagger UI des demandes de crédit | [http://localhost:8059/swagger-ui.html](http://localhost:8059/swagger-ui.html) |
 | Interface Angular | [http://localhost:4200](http://localhost:4200) |
 
-Les serveurs MCP des services clients et comptes sont configurés respectivement sur `http://localhost:8056/mcp` et `http://localhost:8057/mcp` pour l’usage interne du chatbot.
+Les serveurs MCP des services clients, comptes et crédits sont configurés respectivement sur `http://localhost:8056/mcp`, `http://localhost:8057/mcp` et `http://localhost:8059/mcp` pour l’usage interne du chatbot.
 
 ## Parcours de crédit, Telegram et notifications
 
@@ -191,32 +276,7 @@ Le complément du projet ajoute le dépôt de demandes de crédit par Angular et
 
 ### Lancer les services du complément
 
-Docker Desktop doit être démarré. Depuis la racine du dépôt, lance Kafka et Keycloak une seule fois :
-
-```powershell
-docker compose up -d
-docker compose ps
-```
-
-Garde Eureka, la Gateway, les services clients et comptes déjà lancés. Dans un terminal séparé pour chaque service, lance :
-
-```powershell
-.\mvnw.cmd -f credit-service\pom.xml spring-boot:run
-```
-
-```powershell
-.\mvnw.cmd -f notification-service\pom.xml spring-boot:run
-```
-
-Pour le bot, définis les variables dans le terminal qui le démarre. Ne place pas les clés dans un fichier suivi par Git :
-
-```powershell
-$env:GROQ_API_KEY = "<ta-cle-groq>"
-$env:TELEGRAM_TOKEN = "<ton-token-botfather>"
-.\mvnw.cmd -f ebank-bot\pom.xml spring-boot:run
-```
-
-Le jeton Telegram est nécessaire pour recevoir les messages Telegram. Il n’est pas nécessaire pour tester l’API web du chatbot.
+Les commandes complètes pour démarrer Docker Compose, Kafka, Keycloak et chaque service sont regroupées dans [Installation et lancement](#installation-et-lancement). Le bot Telegram nécessite `TELEGRAM_TOKEN` dans le terminal où `ebank-bot` est lancé.
 
 ### Scénarios de validation
 
@@ -231,7 +291,9 @@ Le jeton Telegram est nécessaire pour recevoir les messages Telegram. Il n’es
 
 ### Captures du parcours de crédit
 
+- [Liaison du compte Telegram avec un code masqué](docs/screenshots/telegram-link-success.png)
 - [Demandes encore en attente dans l’espace conseiller](docs/screenshots/credit-demo-advisor-pending.png)
 - [Demandes après les décisions du conseiller](docs/screenshots/credit-demo-advisor-final.png)
 - [Historique client avec six notifications](docs/screenshots/credit-demo-client-history-notifications.png)
+
 Avant de partager une capture, masque les codes Telegram encore valides et toute donnée personnelle inutile.
