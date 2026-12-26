@@ -235,5 +235,10 @@ Les anciennes captures du parcours comptes et chatbot sont conservées plus haut
 - [Eureka avec les services enregistrés](docs/screenshots/eureka-final.png)
 - [Demandes en attente dans l’espace conseiller](docs/screenshots/advisor-requests-pending.png)
 - [Demande Telegram acceptée et notification côté client](docs/screenshots/client-credit-approved-notification.png)
+- [Espace conseiller avec quatre nouvelles demandes en attente](docs/screenshots/credit-demo-advisor-pending.png)
+- [Espace conseiller après les décisions : trois demandes acceptées et trois refusées](docs/screenshots/credit-demo-advisor-final.png)
+- [Historique du client et six notifications](docs/screenshots/credit-demo-client-history-notifications.png)
+
+Quatre demandes de démonstration ont été ajoutées depuis l’espace client : deux ont été acceptées et deux refusées avec un motif. Les données locales du service crédit sont conservées dans sa base H2.
 
 Avant de partager une capture, masque les codes Telegram encore valides et toute donnée personnelle inutile.
