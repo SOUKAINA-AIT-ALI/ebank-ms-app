@@ -1,5 +1,7 @@
 package net.enset.ebankbot.telegram;
 
+import com.fasterxml.jackson.databind.JsonNode;
+import com.fasterxml.jackson.databind.ObjectMapper;
 import org.springframework.ai.tool.ToolCallback;
 import org.springframework.ai.tool.ToolCallbackProvider;
 import org.springframework.stereotype.Service;
@@ -12,6 +14,7 @@ import java.util.concurrent.ConcurrentHashMap;
 @Service
 public class CreditTelegramFlow {
     private final ToolCallbackProvider tools;
+    private final ObjectMapper objectMapper = new ObjectMapper();
     private final Map<Long, Conversation> conversations = new ConcurrentHashMap<>();
 
     public CreditTelegramFlow(ToolCallbackProvider tools) {
@@ -73,7 +76,29 @@ public class CreditTelegramFlow {
                 .filter(tool -> tool.getToolDefinition().name().endsWith(toolName))
                 .findFirst()
                 .orElseThrow(() -> new IllegalStateException("Outil MCP indisponible : " + toolName));
-        return callback.call(input);
+        return plainText(callback.call(input));
+    }
+
+    private String plainText(String result) {
+        try {
+            JsonNode root = objectMapper.readTree(result);
+            if (root.isArray()) {
+                StringBuilder text = new StringBuilder();
+                for (JsonNode item : root) {
+                    JsonNode content = item.get("text");
+                    if (content != null && content.isTextual()) {
+                        if (!text.isEmpty()) text.append('\n');
+                        text.append(content.asText());
+                    }
+                }
+                if (!text.isEmpty()) return text.toString();
+            } else if (root.isObject() && root.path("text").isTextual()) {
+                return root.path("text").asText();
+            }
+        } catch (Exception ignored) {
+            // MCP callbacks can also return an ordinary text response.
+        }
+        return result;
     }
 
     private static final class Conversation {

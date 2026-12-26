@@ -46,6 +46,16 @@ class CreditTelegramFlowTest {
         verify(createRequest, never()).call(anyString());
     }
 
+    @Test
+    void telegramReplyContainsMcpTextWithoutJsonEnvelope() {
+        when(createRequest.call(anyString())).thenReturn("[{\"text\":\"Demande créée : CR-TEST-42\"}]");
+        flow.handle(42L, "/credit");
+        flow.handle(42L, "12000");
+        flow.handle(42L, "24");
+
+        assertEquals("Demande créée : CR-TEST-42", flow.handle(42L, "CONFIRMER"));
+    }
+
     private ToolCallback callback(String name) {
         ToolCallback callback = mock(ToolCallback.class);
         ToolDefinition definition = mock(ToolDefinition.class);
